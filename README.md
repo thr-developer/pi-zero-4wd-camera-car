@@ -24,6 +24,10 @@
 
 Drive page on the phone (landscape) with the live image of the car camera: left thumb = camera, right thumb = drive, distances of the HC-SR04 at the edges.
 
+![Drive page on the phone, wall ahead at 33 cm](docs/steuerseite_wand.jpg)
+
+*On the phone: wall ahead at 33 cm, the front distance turns orange and the top edge of the image is tinted.*
+
 ![Drive page with live camera image](docs/steuerseite.jpg)
 
 | Camera image (160°, 640 × 480) | Operation (build guide p. 18) |
