@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modellauto · Konfiguration · Motoren</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='konfig.css') }}">
+</head>
+<body>
+<main class="container py-3" style="max-width: 720px">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h5 mb-0">Konfiguration · Motoren</h1>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="/konfig">zur Übersicht</a>
+  </div>
+
+  <section class="mb-4">
+    <p class="small text-secondary mb-2">
+      Blick von hinten aufs Auto. Bei einem Motor „Test“ drücken: er dreht 3 s vorwärts.
+      Bei „Rad“ wählen, welches Rad sich gedreht hat. Hat es rückwärts gedreht → „umkehren“ setzen.
+      Ist ein Rad schon einem anderen Motor zugeordnet, wird jener auf „nicht zugeordnet“ gesetzt. Alles wird sofort gespeichert.
+    </p>
+    <div id="raeder"></div>
+    <div class="small text-warning mt-2" id="fehlend"></div>
+    <div class="mt-3">
+      <label for="drossel" class="form-label mb-0">Drossel: höchstens <span id="drossel-wert">–</span> % Motorleistung</label>
+      <div class="small text-secondary">Gilt für Fahren und Tests. Bei 15 V Versorgung schützt sie die Motoren.</div>
+      <input type="range" class="form-range" id="drossel" min="10" max="100" step="5">
+    </div>
+    <button class="btn btn-danger w-100 mt-2" id="stopp">Stopp</button>
+    <div class="small mt-2" id="meldung"></div>
+  </section>
+</main>
+
+<template id="rad-vorlage">
+  <div class="rad-zeile">
+    <div class="rad-name"></div>
+    <div class="rad-pins small text-secondary"></div>
+    <button class="btn btn-sm btn-outline-light rad-test">Test 3 s</button>
+    <label class="form-check form-switch mb-0 rad-umk"><input class="form-check-input" type="checkbox"> umkehren</label>
+    <label class="small rad-ist">Rad:
+      <select class="form-select form-select-sm">
+        <option value="">– nicht zugeordnet –</option>
+        <option value="vorn_links">vorn links</option><option value="vorn_rechts">vorn rechts</option>
+        <option value="hinten_links">hinten links</option><option value="hinten_rechts">hinten rechts</option>
+      </select>
+    </label>
+  </div>
+</template>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='konfig.js') }}"></script>
+</body>
+</html>

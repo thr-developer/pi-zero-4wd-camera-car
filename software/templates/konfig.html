@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modellauto · Konfiguration</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='konfig.css') }}">
+</head>
+<body>
+<main class="container py-3" style="max-width: 720px">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h5 mb-0">Konfiguration</h1>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="/">zur Steuerung</a>
+  </div>
+
+  <!-- Je Baugruppe eine eigene Konfig-Seite. Weitere folgen (Abstandssensoren, Servos, Kamera). -->
+  <nav class="list-group mb-4">
+    <a class="list-group-item list-group-item-action" href="/konfig/motoren">Motoren <small class="text-secondary">· Räder testen, umkehren, zuordnen</small></a>
+    <span class="list-group-item disabled">Abstandssensoren <small>· folgt</small></span>
+    <a class="list-group-item list-group-item-action" href="/konfig/servos">Servos <small class="text-secondary">· Kamerakopf: Ausschlag je Richtung, Bremsen</small></a>
+    <a class="list-group-item list-group-item-action" href="/konfig/kamera">Kamera <small class="text-secondary">· Bild drehen</small></a>
+    <a class="list-group-item list-group-item-action" href="/konfig/wlan">WLAN <small class="text-secondary">· Router-Netz oder eigener Hotspot, Netze eintragen</small></a>
+  </nav>
+
+  <section class="mb-4">
+    <h2 class="h6">Baugruppen</h2>
+    <p class="small text-secondary mb-2">Aus = keine Ansteuerung, keine Messwerte.</p>
+    <div id="gruppen"></div>
+    <div class="small mt-2" id="meldung"></div>
+  </section>
+</main>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='konfig.js') }}"></script>
+</body>
+</html>

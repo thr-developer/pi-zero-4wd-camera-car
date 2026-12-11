@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Optimiert für Smartphone quer. Spaltenbreiten im goldenen Schnitt: Seiten je 1, Mitte φ (≈1,618). */
+html, body { height: 100%; margin: 0; overflow: hidden; touch-action: none; user-select: none;
+  -webkit-user-select: none; -webkit-touch-callout: none; background: #111; }
+#hochkant { display: none; height: 100%; font-size: 1.2rem; align-items: center; justify-content: center; text-align: center; padding: 21px; }
+@media (orientation: portrait) { #hochkant { display: flex !important; } #steuerung { display: none !important; } }
+
+#steuerung { display: grid; height: 100dvh; grid-template-columns: 1fr 1.618fr 1fr; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+
+.seite { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; }
+.beschriftung { font-size: .8rem; color: #8a8a8a; text-transform: uppercase; letter-spacing: .08em; }
+
+/* Pfeilkreuz 3 × 3 */
+.kreuz { width: min(100%, 62dvh); aspect-ratio: 1; display: grid; gap: 5px;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  grid-template-areas: ". o ." "l m r" ". u ."; }
+.kreuz .btn { border-radius: 13px; font-size: clamp(1.2rem, 6dvh, 2rem); padding: 0;
+  display: flex; align-items: center; justify-content: center; touch-action: none; }
+.pfeil { background: #2a2a2a; border: 2px solid #3a3a3a; color: #ddd; }
+#fahrkreuz .pfeil.aktiv { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+#kamerakreuz .pfeil.aktiv { background: #20c997; border-color: #20c997; color: #000; }
+.pfeil.oben { grid-area: o; } .pfeil.unten { grid-area: u; } .pfeil.li { grid-area: l; } .pfeil.re { grid-area: r; }
+.mitte-knopf { grid-area: m; background: #20c997; color: #000; font-weight: 700; border-radius: 50% !important; }
+.mitte-knopf:active { background: #fff; }
+
+
+.mitte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kopfzeile { display: flex; gap: 5px; align-items: center; }
+.kamera { position: relative; flex: 1; border-radius: 8px; background: #000; border: 1px solid #333;
+  overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.kamera-platzhalter { color: #555; text-align: center; }
+#kamera-strom { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+/* langer Druck: kein Kontextmenü, keine Bildvorschau, kein Markieren (Steuerseite) */
+#steuerung, #steuerung * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.daumenfeld { touch-action: none; }
+.abstand { position: absolute; font-size: .75rem; padding: 2px 5px; border-radius: 3px;
+  background: #000a; color: #fff; font-variant-numeric: tabular-nums; }
+.abstand.oben { top: 5px; left: 50%; transform: translateX(-50%); }
+.abstand.unten { bottom: 5px; left: 50%; transform: translateX(-50%); }
+.abstand.li { left: 5px; top: 50%; transform: translateY(-50%); }
+.abstand.re { right: 5px; top: 50%; transform: translateY(-50%); }
+.abstand.nah { background: #dc3545; }
+.abstand.mittel { background: #fd7e14; }
+/* Rand-Warnung (10.12.): Farbe --f und Stärke (opacity) setzt app.js je nach Abstand. Breite ANNAHME: oben/unten 21 %, Seiten 13 % */
+.rand { position: absolute; pointer-events: none; opacity: 0; transition: opacity .2s; --f: #fd7e14; }
+.rand-vorn   { top: 0; left: 0; right: 0; height: 21%; background: linear-gradient(to bottom, var(--f), transparent); }
+.rand-hinten { bottom: 0; left: 0; right: 0; height: 21%; background: linear-gradient(to top, var(--f), transparent); }
+.rand-links  { left: 0; top: 0; bottom: 0; width: 13%; background: linear-gradient(to right, var(--f), transparent); }
+.rand-rechts { right: 0; top: 0; bottom: 0; width: 13%; background: linear-gradient(to left, var(--f), transparent); }
+
+/* Daumenfeld Fahren: Punkt ziehen, springt beim Loslassen in die Mitte */
+.daumenfeld { position: relative; width: min(100%, 62dvh); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #262626 0%, #1b1b1b 70%); border: 2px solid #3a3a3a; touch-action: none; }
+.daumenfeld::before, .daumenfeld::after { content: ""; position: absolute; background: #333; }
+.daumenfeld::before { left: 50%; top: 8%; bottom: 8%; width: 1px; }
+.daumenfeld::after { top: 50%; left: 8%; right: 8%; height: 1px; }
+.daumen { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%); background: #0d6efd; box-shadow: 0 0 13px #0d6efd88; z-index: 1;
+  transition: left .15s ease-out, top .15s ease-out; }
+.daumenfeld.aktiv .daumen { transition: none; background: #3d8bfd; }
+
+/* Daumenfeld Kamera: grüner Punkt, Knopf „0“ darunter */
+#kamerafeld .daumen { background: #20c997; box-shadow: 0 0 13px #20c99788; }
+#kamerafeld.aktiv .daumen { background: #3ddbb0; }
+.null-knopf { width: 34px; height: 34px; padding: 0; font-size: 1rem; flex: none; }
+.fuss { height: 34px; }
+#kamerabild { cursor: pointer; }
+.modal { touch-action: auto; user-select: auto; }
+/* Einstellungen: Bauteil-Knopf | Schalter an/aus */
+.bauteile { display: grid; grid-template-columns: 1fr auto; gap: 8px 13px; align-items: center; }
+.bauteile .btn { text-align: left; }
+.bauteile .form-switch .form-check-input { width: 2.6em; height: 1.4em; }
+#kamera-modus { color: #20c997; }
+.daumenfeld.blitz { border-color: #20c997; box-shadow: 0 0 21px #20c99766; }
+
+/* ---- Vollbild (5.12.): Kamerabild über den ganzen Bildschirm, Bedienelemente halbtransparent darüber ---- */
+#steuerung { position: relative; }
+.mitte { position: static; justify-content: flex-start; }
+.kamera { position: absolute; inset: 0; z-index: auto; border: 0; border-radius: 0; }   /* auto (10.12.): Abstände dürfen über den Bedienfeldern liegen */
+.seite, .kopfzeile { position: relative; z-index: 1; }
+.kopfzeile { align-self: center; background: #0009; border-radius: 21px; padding: 3px 8px; }
+.beschriftung { background: #0009; border-radius: 13px; padding: 2px 8px; color: #ddd; }
+.daumenfeld { background: #ffffff12; border: 2px solid #ffffff59; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.daumenfeld::before, .daumenfeld::after { background: #ffffff40; }
+.daumen { opacity: .85; }
+.seite .text-secondary { background: #0009; border-radius: 8px; padding: 2px 8px; color: #ddd !important; }
+.abstand.oben { top: max(44px, env(safe-area-inset-top)); }
+/* 10.12. Nutzer: Abstände ganz am Rand, über den Bedienfeldern, Finger gehen durch */
+.abstand { z-index: 2; pointer-events: none; }
+.abstand.unten { bottom: max(3px, env(safe-area-inset-bottom)); }
+.abstand.li { left: max(3px, env(safe-area-inset-left)); }
+.abstand.re { right: max(3px, env(safe-area-inset-right)); }
+/* 10.12. Nutzer: links/rechts unten auf der Höhe von hinten */
+.abstand.li, .abstand.re { top: auto; bottom: max(3px, env(safe-area-inset-bottom)); transform: none; }
+/* Kopfzeilen-Knöpfe so klein wie das Abzeichen "verbunden" (Bootstrap-Badge: .75em, .35em .65em) */
+/* Kopfzeilen-Schalter (10.12.): grün = an, rot = aus, Farben wie das Abzeichen „verbunden“ */
+.kopfzeile .knopf-an  { background: #198754; border-color: #198754; color: #fff; }
+.kopfzeile .knopf-aus { background: #dc3545; border-color: #dc3545; color: #fff; }
+.kopfzeile .klein { font-size: .75em; font-weight: 700; line-height: 1; padding: .35em .65em; border-radius: .375rem; }
+.beschriftung { white-space: nowrap; visibility: hidden; }   /* 10.12. Nutzer: Anzeige „Kamera“ und „Fahren“ weg; Platz bleibt, damit die Joysticks nicht verrutschen */
+.seite .text-secondary { white-space: nowrap; }
+/* Deaktivierte Baugruppe: Feld ausgegraut, nicht bedienbar */
+.aus { opacity: .3; pointer-events: none; }
+/* Einzelrad-Test in den Einstellungen: Name | vor | zurück */
+.radtest { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+.rad-knopf { text-align: left; }
+.rad-ist { font-size: .8rem; color: #adb5bd; }

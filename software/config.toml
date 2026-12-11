@@ -1,0 +1,81 @@
+# Konfiguration Modellauto-Steuerung
+# Pins: PHYSISCHE Pinnummer der Stiftleiste (1–40), wie im Vorlage-Projekt pi-gpio-dashboard.
+# 0 = noch nicht festgelegt (Platzhalter). Solange ein Pin einer Gruppe 0 ist, läuft diese Gruppe nur simuliert.
+# Belegung nach ../gpio_belegung_2026-12-03/GPIO_BELEGUNG_VORSCHLAG.md, so verkabelt (Nutzer 7.12.2026).
+
+[server]
+host = "0.0.0.0"
+port = 80
+
+[sicherheit]
+# Ohne Fahrbefehl länger als diese Zeit: alle Motoren aus (Totmann).
+totmann_ms = 500
+
+# Vier TT-Motoren über zwei L298N. en = ENA/ENB (PWM), in1/in2 = Richtung. umkehren = true: Motor dreht andersherum (statt Kabel tauschen).
+[motoren.vorn_links]
+en = 36
+in1 = 38
+in2 = 40
+umkehren = false
+
+[motoren.hinten_links]
+en = 37
+in1 = 35
+in2 = 12
+umkehren = false
+
+[motoren.vorn_rechts]
+en = 15
+in1 = 16
+in2 = 18
+umkehren = false
+
+[motoren.hinten_rechts]
+en = 22
+in1 = 13
+in2 = 11
+umkehren = false
+
+# Zwei Servos SG92R. Winkel in Grad, Mitte 90.
+[servos.schwenk]
+pin = 32
+min_grad = 0
+max_grad = 180
+mitte_grad = 90
+
+[servos.neige]
+pin = 33
+min_grad = 0
+max_grad = 180
+mitte_grad = 90
+
+# Vier HC-SR04 (Echo nur über Spannungsteiler an den Pi). Je Sensor Trig/Echo/GND nebeneinander, Block so nah
+# wie möglich an der Sensorseite (Nutzer 2026-12-10). Pi längs, SD vorn, Stiftleiste rechts (y −11,5), Pin 1 vorn.
+# GND je Block: vorn 6, links 20, rechts 25, hinten 30. 5 V nur Pin 2/4 (vorn) oder direkt vom MP1584EN.
+[ultraschall.vorn]
+trig = 8
+echo = 7
+
+[ultraschall.hinten]
+trig = 31
+echo = 29
+
+[ultraschall.links]
+trig = 19
+echo = 21
+
+[ultraschall.rechts]
+trig = 24
+echo = 26
+
+# Baugruppen aktiv (true) oder deaktiviert (false). Deaktiviert = keine GPIO-Zugriffe, keine Befehle, keine Messwerte.
+# Startwerte; Schalter in den Einstellungen der Oberfläche überschreiben sie (gespeichert in zustand/aktiv.json).
+[aktiv]
+motoren = true
+servos = false
+ultraschall = false
+kamera = false
+
+# Drossel: höchste Motorleistung in % (PWM), gilt für Fahren und Tests. Startwert; im Konfig-Programm einstellbar.
+[drossel]
+prozent = 90

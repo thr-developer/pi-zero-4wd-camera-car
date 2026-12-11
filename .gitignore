@@ -1,0 +1,7 @@
+# Sicherungen und lokale Stände
+*_vor_*
+software/zustand/
+software/verlauf/
+__pycache__/
+*.pyc
+.venv/

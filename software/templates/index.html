@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Modellauto</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div id="hochkant">
+  Bitte das Smartphone quer halten.
+</div>
+
+<main id="steuerung">
+  <!-- Links: Kamera schwenken/neigen (kein 0-Punkt, keine Grenzen) -->
+  <section class="seite links">
+    <div class="beschriftung">Kamera</div>
+    <!-- Daumen-Punkt Kamera: solange gedrückt, ein Schritt nach dem anderen. Loslassen = Halt. -->
+    <div class="daumenfeld" id="kamerafeld"><div class="daumen"></div></div>
+    <div class="fuss"></div>
+  </section>
+
+  <!-- Mitte: Kamerabild mit Abständen -->
+  <section class="mitte">
+    <div class="kopfzeile">
+      <span id="verbindung" class="badge text-bg-danger">getrennt</span>
+      <button id="kamera-knopf" class="btn klein knopf-aus" title="Kamera ein/aus (grün = an, rot = aus)">Kamera</button>
+      <button id="vollbild" class="btn klein knopf-aus" title="Browser-Vollbild ein/aus">Vollbild</button>
+      <span id="modus" class="badge text-bg-warning">Simulation</span>
+    </div>
+    <div class="kamera" id="kamerabild" title="Doppeltipp: Einstellungen">
+      <div class="kamera-platzhalter">Kamerabild<br><small id="kamera-hinweis">(folgt)</small></div>
+      <!-- Rand-Warnung je Seite (10.12.): orange ab < 55 cm, rot ab < 21 cm, transparent nach innen. Bild oben = vorn -->
+      <div class="rand rand-vorn" id="rand-vorn"></div><div class="rand rand-hinten" id="rand-hinten"></div>
+      <div class="rand rand-links" id="rand-links"></div><div class="rand rand-rechts" id="rand-rechts"></div>
+      <span class="abstand oben" id="abstand-vorn">– cm</span>
+      <span class="abstand unten" id="abstand-hinten">– cm</span>
+      <span class="abstand li" id="abstand-links">– cm</span>
+      <span class="abstand re" id="abstand-rechts">– cm</span>
+    </div>
+  </section>
+
+  <!-- Rechts: Fahrtrichtung -->
+  <section class="seite rechts">
+    <div class="beschriftung">Fahren</div>
+    <!-- Daumen-Punkt: oben = vor (je weiter, desto schneller), unten = zurück, links/rechts = lenken. Loslassen = Mitte, Halt. -->
+    <div class="daumenfeld" id="fahrfeld"><div class="daumen"></div></div>
+    <div class="fuss"></div>
+  </section>
+</main>
+
+<!-- Einstellungen: öffnet per Doppeltipp auf das Kamerabild -->
+<div class="modal fade" id="einstellungen" tabindex="-1" aria-label="Einstellungen" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-body">
+        <button type="button" class="btn-close float-end" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        <label for="max-tempo" class="form-label">Maximale Geschwindigkeit <span id="max-tempo-wert">100</span> %</label>
+        <input type="range" class="form-range" id="max-tempo" min="10" max="100" step="5" value="100">
+        <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="smooth"> Smooth Drive
+          <small class="text-secondary">· Vollgas lenkt sanft</small></label>
+        <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="schutz"> Protect Car
+          <small class="text-secondary">· stoppt je nach Tempo 8–55 cm vor der Wand (Sensoren an)</small></label>
+        <!-- je Bauteil: Knopf zur Konfig-Seite, daneben Schalter Baugruppe an/aus -->
+        <div class="bauteile mt-3">
+          <a class="btn btn-outline-light" href="/konfig/motoren">Motoren</a>
+          <label class="form-check form-switch mb-0"><input class="form-check-input bauteil-an" type="checkbox" data-gruppe="motoren" aria-label="Motoren an/aus"></label>
+          <button class="btn btn-outline-light" disabled>Sensoren <small>· folgt</small></button>
+          <label class="form-check form-switch mb-0"><input class="form-check-input bauteil-an" type="checkbox" data-gruppe="ultraschall" aria-label="Sensoren an/aus"></label>
+          <a class="btn btn-outline-light" href="/konfig/servos">Servos</a>
+          <label class="form-check form-switch mb-0"><input class="form-check-input bauteil-an" type="checkbox" data-gruppe="servos" aria-label="Servos an/aus"></label>
+          <a class="btn btn-outline-light" href="/konfig/kamera">Kamera</a>
+          <label class="form-check form-switch mb-0"><input class="form-check-input bauteil-an" type="checkbox" data-gruppe="kamera" aria-label="Kamera an/aus"></label>
+          <a class="btn btn-outline-light" href="/konfig/wlan">WLAN</a>
+          <span></span>
+        </div>
+        <div class="small mt-2" id="bauteil-meldung"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

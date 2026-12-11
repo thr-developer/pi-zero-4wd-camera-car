@@ -1,0 +1,4 @@
+Flask>=2.0
+flask-sock>=0.7
+gunicorn>=21
+# gpiozero ist auf Raspberry Pi OS vorinstalliert (python3-gpiozero); auf dem PC nicht nötig (Simulation).

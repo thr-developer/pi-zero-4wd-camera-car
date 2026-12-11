@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modellauto · Konfiguration · WLAN</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='konfig.css') }}">
+</head>
+<body>
+<main class="container py-3" style="max-width: 720px">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h5 mb-0">Konfiguration · WLAN</h1>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="/konfig">zur Übersicht</a>
+  </div>
+
+  <section class="mb-4">
+    <h2 class="h6">Jetzt</h2>
+    <div id="jetzt" class="small">…</div>
+  </section>
+
+  <section class="mb-4">
+    <h2 class="h6">Modus</h2>
+    <p class="small text-secondary mb-2">Der Zero hat nur einen WLAN-Chip: entweder im Router-Netz oder eigener Hotspot, nicht beides.</p>
+    <div id="modi">
+      <label class="form-check"><input class="form-check-input" type="radio" name="modus" value="router">
+        <b>Router-Netz</b> <span class="small text-secondary">– nur bekannte WLANs, nie Hotspot</span></label>
+      <label class="form-check"><input class="form-check-input" type="radio" name="modus" value="auto">
+        <b>Automatisch</b> <span class="small text-secondary">– bekanntes WLAN, wenn eins da ist; sonst nach 5 min ohne Verbindung der Hotspot</span></label>
+      <label class="form-check"><input class="form-check-input" type="radio" name="modus" value="hotspot">
+        <b>Hotspot</b> <span class="small text-secondary">– immer eigener Hotspot</span></label>
+    </div>
+    <div class="d-flex gap-2 mt-2">
+      <button class="btn btn-outline-light" id="modus-speichern">Nur speichern (gilt ab Neustart)</button>
+      <button class="btn btn-warning" id="modus-jetzt">Speichern und jetzt umschalten</button>
+    </div>
+    <div class="small text-secondary mt-2" id="zurueck"></div>
+  </section>
+
+  <section class="mb-4">
+    <h2 class="h6">Hotspot des Autos</h2>
+    <p class="small text-secondary mb-2">Name ist vorbelegt mit dem Namen des Autos, änderbar. Name und Passwort bleiben auf dem Zero gespeichert. Speichern schaltet nicht um.
+      Wer sich verbindet, bekommt die Steuerseite automatisch angezeigt (Adresse <span class="hs-ip"></span>).</p>
+    <input class="form-control mb-2" id="hs-ssid" placeholder="Name (SSID)" maxlength="32" autocomplete="off">
+    <input class="form-control mb-2" id="hs-pw" type="password" placeholder="Passwort (8 bis 63 Zeichen)" maxlength="63" autocomplete="new-password">
+    <button class="btn btn-outline-light" id="hs-speichern">Hotspot speichern</button>
+  </section>
+
+  <section class="mb-4">
+    <h2 class="h6">Bekannte WLANs (Router-Netz)</h2>
+    <ul class="list-group mb-2" id="netze"></ul>
+    <p class="small text-secondary mb-2">Neues WLAN eintragen: bleibt auf dem Zero gespeichert und wird künftig automatisch genutzt.</p>
+    <input class="form-control mb-2" id="netz-ssid" placeholder="Name (SSID)" maxlength="32" autocomplete="off">
+    <input class="form-control mb-2" id="netz-pw" type="password" placeholder="Passwort" maxlength="63" autocomplete="new-password">
+    <button class="btn btn-outline-light" id="netz-speichern">WLAN eintragen</button>
+  </section>
+
+  <div class="small" id="meldung"></div>
+</main>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='konfig_wlan.js') }}"></script>
+</body>
+</html>

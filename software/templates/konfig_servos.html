@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modellauto · Konfiguration · Servos</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='konfig.css') }}">
+</head>
+<body>
+<main class="container py-3" style="max-width: 720px">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h5 mb-0">Konfiguration · Servos</h1>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="/konfig">zur Übersicht</a>
+  </div>
+
+  <p class="small text-secondary">
+    Ohne Tastendruck bekommt kein Servo ein Signal. Bewegung mit festem Puls um 1500 µs, Ausschlag je Richtung einstellbar, danach ist der Puls aus.
+    Pfeile: ein Druck = 1 Puls (20 ms). Kein 0-Punkt, keine Grenzen.
+  </p>
+  <div id="servos"></div>
+  <div class="servo-block" id="daumen">
+    <div class="rad-name">Joystick links (Steuerseite)</div>
+    <div class="small text-secondary mb-1">Ein Wert = kürzester Abstand zwischen zwei Schritten (Anschlag). Erste 10 % frei, direkt danach 4 × so lang, nach außen immer kürzer (Kurve). Erster Schritt sofort, dann solange gehalten im Abstand.</div>
+    <label class="small d-block" id="daumen-abstand">Abstand bei Anschlag: <b class="wert">–</b> ms · innen <b class="innen">–</b> ms
+      <input type="range" class="form-range" min="500" max="4000" step="50">
+    </label>
+  </div>
+  <button class="btn btn-danger w-100 mt-2" id="stopp">Stopp</button>
+  <div class="small mt-2" id="meldung"></div>
+</main>
+
+<template id="servo-vorlage">
+  <div class="servo-block">
+    <div class="d-flex align-items-baseline gap-2">
+      <div class="rad-name servo-titel"></div>
+      <div class="small text-secondary servo-pin"></div>
+    </div>
+
+    <!-- je Richtung eine Spalte: Pfeil, darunter sein Ausschlag-Regler -->
+    <div class="servo-seiten">
+      <div class="servo-seite">
+        <button class="btn btn-outline-light servo-jog" data-r="-1"></button>
+        <div class="servo-ausschlag-zeile" data-richt="minus">
+          <label class="form-label mb-0 small">Ausschlag <span class="wert"></span> µs · Puls <span class="puls"></span></label>
+          <div class="d-flex align-items-center gap-1">
+            <button class="btn btn-sm btn-outline-light fein" data-d="-1">−</button>
+            <input type="range" class="form-range" min="20" max="150" step="1">
+            <button class="btn btn-sm btn-outline-light fein" data-d="1">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="servo-seite">
+        <button class="btn btn-outline-light servo-jog" data-r="1"></button>
+        <div class="servo-ausschlag-zeile" data-richt="plus">
+          <label class="form-label mb-0 small">Ausschlag <span class="wert"></span> µs · Puls <span class="puls"></span></label>
+          <div class="d-flex align-items-center gap-1">
+            <button class="btn btn-sm btn-outline-light fein" data-d="-1">−</button>
+            <input type="range" class="form-range" min="20" max="150" step="1">
+            <button class="btn btn-sm btn-outline-light fein" data-d="1">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <label class="form-check form-switch mb-0 small mt-2"><input class="form-check-input servo-umk" type="checkbox"> Richtung umkehren</label>
+    <label class="form-check form-switch mb-0 small"><input class="form-check-input servo-bremsen" type="checkbox"> Bremsen
+      <span class="text-secondary">· nach dem Pfeil-Schritt Pause, dann 100 ms Stopp-Pulse (1500 µs), dann Signal aus</span></label>
+    <div class="d-flex align-items-center gap-2 small mb-1 servo-antrieb-zeile">
+      <button class="btn btn-sm btn-outline-light antrieb-fein" data-d="-1">−</button>
+      <span>Antriebspulse bei Bremsen <b class="wert">–</b> <span class="text-secondary">(Standard 2)</span></span>
+      <button class="btn btn-sm btn-outline-light antrieb-fein" data-d="1">+</button>
+    </div>
+    <div class="d-flex align-items-center gap-2 small servo-pause-zeile">
+      <button class="btn btn-sm btn-outline-light pause-fein" data-d="-20">−</button>
+      <span>Pause vor Bremse <b class="wert">–</b> ms</span>
+      <button class="btn btn-sm btn-outline-light pause-fein" data-d="20">+</button>
+    </div>
+  </div>
+</template>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script src="{{ url_for('static', filename='konfig_servos.js') }}"></script>
+</body>
+</html>

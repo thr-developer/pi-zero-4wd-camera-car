@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modellauto · Konfiguration · Kamera</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='konfig.css') }}">
+</head>
+<body>
+<main class="container py-3" style="max-width: 720px">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h5 mb-0">Konfiguration · Kamera</h1>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="/konfig">zur Übersicht</a>
+  </div>
+
+  <label class="form-check form-switch">
+    <input class="form-check-input" type="checkbox" id="drehen">
+    Bild um 180° drehen <span class="small text-secondary">· wenn die Kamera auf dem Kopf eingebaut ist. Wirkt sofort, auch auf der Steuerseite.</span>
+  </label>  <div class="small mt-2" id="meldung"></div>
+</main>
+
+<script src="{{ url_for('static', filename='vendor/jquery.min.js') }}"></script>
+<script>
+$(function () {
+  "use strict";
+  const meldung = (t, f) => $("#meldung").text(t).toggleClass("text-danger", !!f);
+  $.getJSON("/api/konfig").done((k) => $("#drehen").prop("checked", !!(k.kamera && k.kamera.drehen)))
+    .fail(() => meldung("Auto nicht erreichbar", true));
+  $("#drehen").on("change", function () {
+    $.ajax({ url: "/api/konfig/kamera", method: "POST", contentType: "application/json", data: JSON.stringify({ drehen: this.checked }) })
+      .done((k) => meldung(k.drehen ? "Bild wird um 180° gedreht." : "Bild wird nicht gedreht."))
+      .fail((x) => meldung((x.responseJSON && x.responseJSON.fehler) || "Auto nicht erreichbar", true));
+  });});
+</script>
+</body>
+</html>

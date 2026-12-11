@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Konfig-Programm: eine Zeile je Rad */
+.rad-zeile { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid #333; }
+.rad-name { font-weight: 600; }
+.rad-test { grid-row: span 2; min-width: 90px; min-height: 44px; }
+.rad-umk, .rad-ist { display: flex; align-items: center; gap: 6px; }
+.rad-ist select { width: auto; }
+.rad-zeile > .rad-umk { grid-column: 1; }
+.rad-zeile > .rad-ist { grid-column: 1 / span 2; }
+.rad-zeile.getauscht { background: rgba(255, 193, 7, .15); }  /* nach dem Tausch beide Zeilen markieren */
+.rad-zeile.frei .rad-name { color: #ffc107; }  /* Motor ohne Rad */
+/* Servo-Kalibrierung */
+.servo-block { padding: 12px 0; border-bottom: 1px solid #333; }
+.servo-tasten { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+.servo-jog { min-height: 56px; font-size: 1.1rem; touch-action: none; user-select: none; }
+.fein { min-width: 40px; min-height: 40px; }
+.servo-seiten { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.servo-seite { display: flex; flex-direction: column; gap: 6px; }
