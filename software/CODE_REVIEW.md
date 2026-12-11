@@ -64,3 +64,12 @@ Log Wandtest: gesperrt bei 15,7 cm (146 cm/s), gleich danach „frei (16 cm, Ann
 - Sperre wird gehalten: Grenze vom Moment des Sperrens + 3 cm Hysterese gilt, bis die Wand weiter weg ist. Messung weg (ganz nah) = gesperrt lassen.
 - SCHUTZ_CM 5 → 8, SCHUTZ_MAX_CM 21 → 55 (146 cm/s · 0,3 s + 8 ≈ 52 cm), SCHUTZ_T 0,3 s unverändert.
 Test mit Ersatz-Hardware (Joystick dauernd vorwärts): 140 cm/s steht bei 49,8 cm, 30 cm/s bei 16,4 cm, bleibt stehen; nach Zurücksetzen frei. Sicherung steuerung_vor_schutzhalten.py.
+
+## 2026-12-11 – WLAN: Hotspot-Passwortfeld entfernt (app.py, templates/konfig_wlan.html, static/konfig_wlan.js)
+Auftrag Thomas: „nimm bei den wlan einstellungen das passwort raus. passwort ist immer 12345678!“
+```python
+@app.route("/api/wlan/hotspot", methods=["POST"])
+def wlan_hotspot():
+    wlan.hotspot_speichern(_ssid_passwort()[0], wlan.HOTSPOT_PASSWORT)   # Passwort aus dem Browser wird ignoriert
+```
+Seite: Feld „Passwort (8 bis 63 Zeichen)“ beim Hotspot entfernt, Text „Passwort ist immer 12345678“. Feld Passwort bei „Bekannte WLANs“ (Router-Netz) bleibt. Status: übernommen, überspielt. Sicherungen *_vor_hotspotpw.*

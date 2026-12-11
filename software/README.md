@@ -29,7 +29,7 @@ python app.py --port 8080      # ohne GPIO = Simulation
 | `/konfig/motoren` | Motor 1–4 testen (3 s), Rad zuordnen (Blick von hinten), umkehren, Drossel 10–100 % (Start 90 %) |
 | `/konfig/servos` | je Servo: Mitte 1500 µs, Ausschlag je Richtung 20–150 µs, Pfeil = 1 Puls (20 ms), danach Puls aus; Schalter „Bremsen“ mit „Antriebspulse bei Bremsen“ 1–5 (Standard: Bremsen an, 2 Pulse) und „Pause vor Bremse“ 0–1000 ms (−/+ je 20), „Richtung umkehren“. Block „Joystick links“: ein Schieberegler = kürzester Abstand zwischen zwei Schritten bei Anschlag (500–4000 ms, Start 1000 ms); erste 10 % frei, direkt danach 4 × so lang, Kurve Abstand = Wert ÷ (0,25 + 0,75·u²); keine Grenze der Schrittzahl. Kein 0-Punkt, keine Grenzen, keine Impulsdauer, kein Wippen (seit 9.12.) |
 | `/konfig/kamera` | Bild um 180° drehen. Kamera-Wächter: 2 s kein Bild → Kamera neu öffnen; von Hand: Schalter Kamera aus/ein. Bild-Wächter der Steuerseite: kommt über die Verbindung 5 s kein Bild, verbindet sie neu (/api/kamera/lebt) (seit 9.12.) |
-| `/konfig/wlan` | Router-Netz / Hotspot (SSID = Hostname, änderbar), Netze eintragen. Modus „auto“ (gesetzt 10.12.): 5 min kein bekanntes Netz → eigener Hotspot `pi-3d-car-1`, Passwort `12345678`; zurück ins Router-Netz erst nach Neustart oder Umschalten. Umschalten nur mit OK von Thomas |
+| `/konfig/wlan` | Router-Netz / Hotspot (SSID = Hostname, änderbar; Passwort immer `12345678`, kein Eingabefeld seit 11.12.), Netze eintragen. Modus „auto“ (gesetzt 10.12.): 5 min kein bekanntes Netz → eigener Hotspot `pi-3d-car-1`, Passwort `12345678`; zurück ins Router-Netz erst nach Neustart oder Umschalten. Umschalten nur mit OK von Thomas |
 | `/kamera.mjpg` | MJPEG 640 × 480, 15 Bilder/s (picamera2), nur bei offener Seite |
 | `POST /api/kamera/neustart` | Kamera neu öffnen (früher Knopf „Kamera neu“, seit 10.12. ohne Knopf auf der Steuerseite), nur wenn die Baugruppe Kamera an ist |
 | `/api/status` | Zustand als JSON |
@@ -63,4 +63,4 @@ Server → Oberfläche alle 0,2 s: `{"typ":"status", …}`.
 Pins-Fenster, Kamera-Kalibrierung in 5 Schritten und „Raum vermessen“ (Stand 05.12., `pins.py`, `einstellungen.py`, `vermessung.py`, `sim_raum.py`) sind in dieser Fassung nicht enthalten. Sie liegen nur in der Cloud-Fassung (5.12.).
 
 ## Offen
-Passwort ändern, Konfig-Seiten Abstandssensoren, „Init-Konfiguration“, Kamera-Modus „Richtung halten“ (Richtungssensor fehlt).
+Konfig-Seiten Abstandssensoren, „Init-Konfiguration“, Kamera-Modus „Richtung halten“ (Richtungssensor fehlt).

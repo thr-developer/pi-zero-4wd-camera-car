@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// WLAN-Seite (/konfig/wlan): Modus Router/Auto/Hotspot, Hotspot-Name/Passwort, bekannte WLANs. Passwörter werden
+// WLAN-Seite (/konfig/wlan): Modus Router/Auto/Hotspot, Hotspot-Name (Passwort fest 12345678), bekannte WLANs. Passwörter werden
 // nur an den Zero geschickt (NetworkManager) und nie angezeigt.
 $(function () {
   "use strict";
@@ -52,8 +52,8 @@ $(function () {
   $("#modus-jetzt").on("click", () => modusSenden(true));
 
   $("#hs-speichern").on("click", () => {
-    post("/api/wlan/hotspot", { ssid: $("#hs-ssid").val(), passwort: $("#hs-pw").val() })
-      .done((s) => { $("#hs-pw").val(""); zeigen(s); meldung("Hotspot gespeichert (nicht umgeschaltet)."); });
+    post("/api/wlan/hotspot", { ssid: $("#hs-ssid").val() })
+      .done((s) => { zeigen(s); meldung("Hotspot gespeichert (nicht umgeschaltet)."); });
   });
   $("#netz-speichern").on("click", () => {
     post("/api/wlan/netz", { ssid: $("#netz-ssid").val(), passwort: $("#netz-pw").val() })

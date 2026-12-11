@@ -183,11 +183,11 @@ From a Windows PC, `software/ueberspielen.ps1` copies the software via SSH (host
 | `/konfig/motoren` | test each motor, assign wheel, reverse, throttle (default 90 %) |
 | `/konfig/servos` | centre, travel, brake pulses, direction for both continuous servos |
 | `/konfig/kamera` | rotate image 180° |
-| `/konfig/wlan` | router network / hotspot, add networks |
+| `/konfig/wlan` | router network / hotspot (name changeable, password always `12345678`), add networks |
 
 All settings are saved on the Pi in `~/auto/zustand/`; `config.toml` holds the start values.
 
-> ⚠ **The built-in hotspot uses the password `12345678` (SSID = hostname). Change it before use**, otherwise anyone nearby can drive the car.
+> ⚠ **The built-in hotspot always uses the password `12345678`** (SSID = hostname, name changeable on `/konfig/wlan`). Anyone nearby who knows it can connect and drive the car – use the hotspot only where that is acceptable.
 
 ## Deutsch (Kurzfassung)
 
@@ -196,7 +196,7 @@ Pi 3D Car: ein selbst konstruiertes 4WD-Modellauto mit Raspberry Pi Zero 2 W, 16
 - Druckteile: `hardware/stl/`, Teileliste `hardware/teileliste.md`, Druckhinweise `hardware/druck/DRUCKHINWEISE.md`
 - Bauanleitung: `docs/bauanleitung.pdf`, Pinplan: `docs/pinbelegung_komplett.svg`
 - Software: `software/README.md`
-- **Hotspot-Passwort `12345678` vor Benutzung ändern.**
+- **Hotspot-Passwort ist immer `12345678`** – jeder in der Nähe, der es kennt, kann das Auto steuern.
 
 ## Licence
 

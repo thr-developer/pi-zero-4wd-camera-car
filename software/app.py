@@ -378,9 +378,9 @@ def _ssid_passwort():
 
 @app.route("/api/wlan/hotspot", methods=["POST"])
 def wlan_hotspot():
-    """Hotspot-Name und -Passwort speichern (nur in NetworkManager). Schaltet nicht um."""
+    """Hotspot-Name speichern (nur in NetworkManager). Passwort immer wlan.HOTSPOT_PASSWORT (Thomas 2026-12-11). Schaltet nicht um."""
     try:
-        wlan.hotspot_speichern(*_ssid_passwort())
+        wlan.hotspot_speichern(_ssid_passwort()[0], wlan.HOTSPOT_PASSWORT)
     except (ValueError, RuntimeError) as fehler:
         return jsonify(fehler=str(fehler)), 400
     return wlan_lesen()
@@ -404,7 +404,7 @@ def wlan_modus():
     modus = d.get("modus")
     try:
         if modus == "hotspot" and not wlan.status()["hotspot_ssid"]:
-            raise ValueError("Erst Hotspot-Name und -Passwort speichern")
+            raise ValueError("Erst Hotspot-Namen speichern")
         wlan.modus_speichern(modus)
     except (ValueError, RuntimeError) as fehler:
         return jsonify(fehler=str(fehler)), 400
