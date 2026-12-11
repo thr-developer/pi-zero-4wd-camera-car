@@ -30,9 +30,9 @@ Drive page on the phone (landscape) with the live image of the car camera: left 
 
 ![Drive page with live camera image](docs/steuerseite.jpg)
 
-| Camera image (160°, 640 × 480) | Operation (build guide p. 18) |
-|---|---|
-| <img src="docs/kamera_bild.jpg" alt="Camera image" width="420"> | <img src="docs/plaene/bedienung.jpg" alt="Operation" width="300"> |
+Operation (build guide p. 18):
+
+<img src="docs/plaene/bedienung.jpg" alt="Operation" width="420">
 
 ## Repository
 
