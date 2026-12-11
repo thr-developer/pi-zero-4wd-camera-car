@@ -94,18 +94,40 @@ Pages from the build guide (German). Click an image for full size.
 
 ## Build steps
 
-Full build guide with drawings: [`docs/bauanleitung.pdf`](docs/bauanleitung.pdf) (German). Numbers in brackets = printed part No.
+Step by step, like a construction kit. Numbers in brackets = printed part No. (see Drawings). Wiring and the full guide (German): [`docs/bauanleitung.pdf`](docs/bauanleitung.pdf).
 
-| Step | What | Guide page |
-|---|---|---|
-| 1–3 | Base frame (01): foam strips into the 4 motor frames, insert the TT motors (cables to the middle), foam on top, motor covers (05, 06) | 11 |
-| 4–6 | Wheels on the motor shafts; top deck (03) on, cover pins into the deck rings, screw the 2 middle posts; mount both L298N | 12 |
-| 7–9 | PD trigger (rear) and MP1584EN (front, next to the Pi); HC-SR04 upside down on the holders (12), holders with their tab into the 4 sockets in the deck until the nub clicks; Pi on its 4 spacers | 13 |
-| 10–12 | Servo holder (07) through the Pi onto the spacers; pan servo between the columns; hood (04) on, screwed at the 4 corners through deck into the base frame | 14 |
-| 13–15 | Cover plate (08) on the servo housing; horn on the turntable (09), turntable on the servo shaft; tilt servo on the turntable fork | 15 |
-| 16–18 | Camera into the housing (11), onto the cradle (10); cradle on the tilt servo horn, axle on the other side; power bank into the tray (02), slide in from the rear | 16 |
-| – | Power and motor wiring | 9, 10, 17 |
-| – | Software install, configuration, operation | 18–21 |
+<table>
+<tr>
+<td width="33%" valign="top"><h2>1</h2><img src="docs/schritte/schritt_01.jpg" alt="Step 1" width="100%"><br>Lay down the base frame (01). Glue neoprene foam into the bottom of the 4 motor frames.<br><sub><b>Needed:</b> 1 × 01 · 4 foam strips 65 × 20</sub></td>
+<td width="33%" valign="top"><h2>2</h2><img src="docs/schritte/schritt_02.jpg" alt="Step 2" width="100%"><br>Put the 4 TT motors into the motor frames, cables to the middle.<br><sub><b>Needed:</b> 4 × TT motor</sub></td>
+<td width="33%" valign="top"><h2>3</h2><img src="docs/schritte/schritt_03.jpg" alt="Step 3" width="100%"><br>Foam on top of the motors. Put the motor covers into the frames.<br><sub><b>Needed:</b> 4 foam strips · 2 × 05 · 2 × 06</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><h2>4</h2><img src="docs/schritte/schritt_04.jpg" alt="Step 4" width="100%"><br>Push the wheels onto the motor shafts.<br><sub><b>Needed:</b> 4 × wheel Ø65</sub></td>
+<td width="33%" valign="top"><h2>5</h2><img src="docs/schritte/schritt_05.jpg" alt="Step 5" width="100%"><br>Put on the top deck (03), cover pins into the deck rings. Screw the 2 middle posts; the 4 corners follow in step 12.<br><sub><b>Needed:</b> 1 × 03</sub></td>
+<td width="33%" valign="top"><h2>6</h2><img src="docs/schritte/schritt_06.jpg" alt="Step 6" width="100%"><br>Screw both L298N motor drivers onto the spacers.<br><sub><b>Needed:</b> 2 × L298N</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><h2>7</h2><img src="docs/schritte/schritt_07.jpg" alt="Step 7" width="100%"><br>Insert the PD trigger (rear) and the MP1584EN (front, next to the Pi).<br><sub><b>Needed:</b> 1 × PD trigger · 1 × MP1584EN</sub></td>
+<td width="33%" valign="top"><h2>8</h2><img src="docs/schritte/schritt_08.jpg" alt="Step 8" width="100%"><br>HC-SR04 upside down (pin header on top) onto the pins of the holders. Push the holders with their tab into the 4 sockets until the nub clicks.<br><sub><b>Needed:</b> 4 × 12 · 4 × HC-SR04</sub></td>
+<td width="33%" valign="top"><h2>9</h2><img src="docs/schritte/schritt_09.jpg" alt="Step 9" width="100%"><br>Pi Zero 2 W onto the 4 spacers: micro-USB sockets towards the MP1584EN, GPIO header to the other side.<br><sub><b>Needed:</b> 1 × Pi Zero 2 W</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><h2>10</h2><img src="docs/schritte/schritt_10.jpg" alt="Step 10" width="100%"><br>Servo holder (07) onto the Pi, screwed through legs and Pi into the spacers.<br><sub><b>Needed:</b> 1 × 07</sub></td>
+<td width="33%" valign="top"><h2>11</h2><img src="docs/schritte/schritt_11.jpg" alt="Step 11" width="100%"><br>Pan servo from the top between the columns, cable at the front (shaft side) through the portal.<br><sub><b>Needed:</b> 1 × servo 360°</sub></td>
+<td width="33%" valign="top"><h2>12</h2><img src="docs/schritte/schritt_12.jpg" alt="Step 12" width="100%"><br>Put on the hood (04), screwed at the 4 corners through hood and deck into the base frame.<br><sub><b>Needed:</b> 1 × 04</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><h2>13</h2><img src="docs/schritte/schritt_13.jpg" alt="Step 13" width="100%"><br>Push the cover plate (08) onto the servo housing.<br><sub><b>Needed:</b> 1 × 08</sub></td>
+<td width="33%" valign="top"><h2>14</h2><img src="docs/schritte/schritt_14.jpg" alt="Step 14" width="100%"><br>Horn onto the turntable (09) from below. Turntable onto the servo shaft, cable through slot and hole.<br><sub><b>Needed:</b> 1 × 09</sub></td>
+<td width="33%" valign="top"><h2>15</h2><img src="docs/schritte/schritt_15.jpg" alt="Step 15" width="100%"><br>Tilt servo onto the outside of the turntable fork.<br><sub><b>Needed:</b> 1 × servo 360°</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><h2>16</h2><img src="docs/schritte/schritt_16.jpg" alt="Step 16" width="100%"><br>Camera into the camera housing (11), fixed from the front onto the cradle (10).<br><sub><b>Needed:</b> 1 × 10 · 1 × 11 · camera</sub></td>
+<td width="33%" valign="top"><h2>17</h2><img src="docs/schritte/schritt_17.jpg" alt="Step 17" width="100%"><br>Cradle onto the horn of the tilt servo (left); axle on the right through cheek and arm, nuts locked.<br><sub><b>Needed:</b> axle with washers and nuts</sub></td>
+<td width="33%" valign="top"><h2>18</h2><img src="docs/schritte/schritt_18.jpg" alt="Step 18" width="100%"><br>Power bank into the tray (02). Slide the tray in from the rear, plug in USB-C.<br><sub><b>Needed:</b> 1 × 02 · power bank</sub></td>
+</tr>
+</table>
 
 ## Wiring
 
