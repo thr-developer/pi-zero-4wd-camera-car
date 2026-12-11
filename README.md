@@ -89,12 +89,8 @@ Pages from the build guide (German). Click an image for full size.
 | <img src="docs/plaene/druckteile_1.jpg" alt="Printed parts 1" width="400"> | <img src="docs/plaene/druckteile_2.jpg" alt="Printed parts 2" width="400"> |
 | **Printed parts 07–09** | **Printed parts 10–12** |
 | <img src="docs/plaene/druckteile_3.jpg" alt="Printed parts 3" width="400"> | <img src="docs/plaene/druckteile_4.jpg" alt="Printed parts 4" width="400"> |
-| **Modules (bought parts)** | **Wiring (positions)** |
-| <img src="docs/plaene/kaufteile.jpg" alt="Bought parts" width="400"> | <img src="docs/plaene/verkabelung.jpg" alt="Wiring" width="400"> |
-| **HC-SR04 holder, current STL** | |
-| <img src="docs/ultraschall_halter_skizze.png" alt="HC-SR04 holder" width="400"> | |
-
-The guide page for part 12 still shows the previous holder; the current one is `ultraschall_halter_2026-12-11_sockel_plus3.stl` (sockets 3 mm higher, drawing above).
+| **Modules (bought parts)** | |
+| <img src="docs/plaene/kaufteile.jpg" alt="Bought parts" width="400"> | |
 
 ## Build steps
 
