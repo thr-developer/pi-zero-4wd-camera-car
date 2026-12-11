@@ -20,6 +20,16 @@
 - Nothing moves on start-up, restart or update: motors and servos only run on a command from the web page; dead-man timeout 500 ms
 - Strut-frame chassis designed in OpenSCAD, printed in PETG and PLA on a Prusa MK3S (0.25 mm nozzle), mostly without supports
 
+## Screenshots
+
+Drive page on the phone (landscape) with the live image of the car camera: left thumb = camera, right thumb = drive, distances of the HC-SR04 at the edges.
+
+![Drive page with live camera image](docs/steuerseite.jpg)
+
+| Camera image (160°, 640 × 480) | Operation (build guide p. 18) |
+|---|---|
+| <img src="docs/kamera_bild.jpg" alt="Camera image" width="420"> | <img src="docs/plaene/bedienung.jpg" alt="Operation" width="300"> |
+
 ## Repository
 
 | Path | Content | Licence |
@@ -78,6 +88,22 @@ Printer: Prusa MK3S, 0.25 mm nozzle, 4 perimeters, line width 0.27 mm. PETG 250 
 | 1 + 2 nuts | M3 × 14 | tilt axis of the camera cradle (nuts locked against each other) |
 
 Motor covers need no screws: the deck clamps them, two printed pins centre each cover.
+
+## Drawings
+
+Pages from the build guide (German). Click an image for full size.
+
+| Printed parts 01–03 | Printed parts 04–06 |
+|---|---|
+| <img src="docs/plaene/druckteile_1.jpg" alt="Printed parts 1" width="400"> | <img src="docs/plaene/druckteile_2.jpg" alt="Printed parts 2" width="400"> |
+| **Printed parts 07–09** | **Printed parts 10–12** |
+| <img src="docs/plaene/druckteile_3.jpg" alt="Printed parts 3" width="400"> | <img src="docs/plaene/druckteile_4.jpg" alt="Printed parts 4" width="400"> |
+| **Modules (bought parts)** | **Screws and small parts** |
+| <img src="docs/plaene/kaufteile.jpg" alt="Bought parts" width="400"> | <img src="docs/plaene/schrauben.jpg" alt="Screws" width="400"> |
+| **Wiring (positions)** | **HC-SR04 holder, current STL** |
+| <img src="docs/plaene/verkabelung.jpg" alt="Wiring" width="400"> | <img src="docs/ultraschall_halter_skizze.png" alt="HC-SR04 holder" width="400"> |
+
+The guide page for part 12 still shows the previous holder; the current one is `ultraschall_halter_2026-12-11_sockel_plus3.stl` (sockets 3 mm higher, drawing above).
 
 ## Build steps
 
