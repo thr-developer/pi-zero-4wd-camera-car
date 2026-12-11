@@ -80,19 +80,6 @@ Operation (build guide p. 18):
 
 Printer: Prusa MK3S, 0.25 mm nozzle, 4 perimeters, line width 0.27 mm. PETG 250 °C / bed 90 °C, organic supports from the bed only, brim 5 mm on the base frame. Warm parts near the Pi and L298N in PETG. Details: `hardware/druck/DRUCKHINWEISE.md`, profile `hardware/druck/prusaslicer_0.25_petg_pla_2026-12-07.ini`.
 
-### Screws
-
-| Qty | Screw | Where |
-|---|---|---|
-| 4 | M3 × 40 | corners: hood + deck + base frame |
-| 2 | M3 × 10 | middle posts of the deck |
-| 8 | M3 × 5 | L298N on the deck |
-| 4 | M2.5 × 16 | servo holder legs through the Pi into the deck |
-| 4 | M2 × 12 | camera housing on the tilt cradle |
-| 1 + 2 nuts | M3 × 14 | tilt axis of the camera cradle (nuts locked against each other) |
-
-Motor covers need no screws: the deck clamps them, two printed pins centre each cover.
-
 ## Drawings
 
 Pages from the build guide (German). Click an image for full size.
@@ -102,10 +89,10 @@ Pages from the build guide (German). Click an image for full size.
 | <img src="docs/plaene/druckteile_1.jpg" alt="Printed parts 1" width="400"> | <img src="docs/plaene/druckteile_2.jpg" alt="Printed parts 2" width="400"> |
 | **Printed parts 07–09** | **Printed parts 10–12** |
 | <img src="docs/plaene/druckteile_3.jpg" alt="Printed parts 3" width="400"> | <img src="docs/plaene/druckteile_4.jpg" alt="Printed parts 4" width="400"> |
-| **Modules (bought parts)** | **Screws and small parts** |
-| <img src="docs/plaene/kaufteile.jpg" alt="Bought parts" width="400"> | <img src="docs/plaene/schrauben.jpg" alt="Screws" width="400"> |
-| **Wiring (positions)** | **HC-SR04 holder, current STL** |
-| <img src="docs/plaene/verkabelung.jpg" alt="Wiring" width="400"> | <img src="docs/ultraschall_halter_skizze.png" alt="HC-SR04 holder" width="400"> |
+| **Modules (bought parts)** | **Wiring (positions)** |
+| <img src="docs/plaene/kaufteile.jpg" alt="Bought parts" width="400"> | <img src="docs/plaene/verkabelung.jpg" alt="Wiring" width="400"> |
+| **HC-SR04 holder, current STL** | |
+| <img src="docs/ultraschall_halter_skizze.png" alt="HC-SR04 holder" width="400"> | |
 
 The guide page for part 12 still shows the previous holder; the current one is `ultraschall_halter_2026-12-11_sockel_plus3.stl` (sockets 3 mm higher, drawing above).
 
@@ -116,11 +103,11 @@ Full build guide with drawings: [`docs/bauanleitung.pdf`](docs/bauanleitung.pdf)
 | Step | What | Guide page |
 |---|---|---|
 | 1–3 | Base frame (01): foam strips into the 4 motor frames, insert the TT motors (cables to the middle), foam on top, motor covers (05, 06) | 11 |
-| 4–6 | Wheels on the motor shafts; top deck (03) on, cover pins into the deck rings, 2 × M3 × 10 into the middle posts; both L298N with 8 × M3 × 5 | 12 |
+| 4–6 | Wheels on the motor shafts; top deck (03) on, cover pins into the deck rings, screw the 2 middle posts; mount both L298N | 12 |
 | 7–9 | PD trigger (rear) and MP1584EN (front, next to the Pi); HC-SR04 upside down on the holders (12), holders with their tab into the 4 sockets in the deck until the nub clicks; Pi on its 4 spacers | 13 |
-| 10–12 | Servo holder (07) on the Pi with 4 × M2.5 × 16; pan servo between the columns; hood (04) on, 4 × M3 × 40 through hood and deck into the base frame | 14 |
+| 10–12 | Servo holder (07) through the Pi onto the spacers; pan servo between the columns; hood (04) on, screwed at the 4 corners through deck into the base frame | 14 |
 | 13–15 | Cover plate (08) on the servo housing; horn on the turntable (09), turntable on the servo shaft; tilt servo on the turntable fork | 15 |
-| 16–18 | Camera into the housing (11), 4 × M2 × 12 onto the cradle (10); cradle on the tilt servo horn, M3 × 14 axle with locked nuts; power bank into the tray (02), slide in from the rear | 16 |
+| 16–18 | Camera into the housing (11), onto the cradle (10); cradle on the tilt servo horn, axle on the other side; power bank into the tray (02), slide in from the rear | 16 |
 | – | Power and motor wiring | 9, 10, 17 |
 | – | Software install, configuration, operation | 18–21 |
 
