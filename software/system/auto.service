@@ -1,0 +1,16 @@
+[Unit]
+Description=Modellauto-Steuerung
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+SupplementaryGroups=gpio
+WorkingDirectory=/home/pi/auto
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/home/pi/auto/venv/bin/gunicorn -w 1 -k gthread --threads 8 -b 0.0.0.0:80 app:app
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

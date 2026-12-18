@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// WLAN-Seite (/konfig/wlan): Modus Router/Auto/Hotspot, Hotspot-Name (Passwort fest 12345678), bekannte WLANs. Passwörter werden
+// WLAN-Seite (/konfig/wlan): Modus Router/Auto/Hotspot, Hotspot-Name (Passwort fest 0123456789!), bekannte WLANs. Passwörter werden
 // nur an den Zero geschickt (NetworkManager) und nie angezeigt.
 $(function () {
   "use strict";

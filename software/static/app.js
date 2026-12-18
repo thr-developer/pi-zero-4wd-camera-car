@@ -129,10 +129,17 @@ $(function () {
   $(document).on("visibilitychange", () => { if (!document.hidden && kameraAn) kameraFrisch(); });
 
 
-  // Maximale Geschwindigkeit (Einstellungen), 10–100 %, im Browser gespeichert. Volle Auslenkung = dieser Wert.
-  const $maxTempo = $("#max-tempo").val(localStorage.getItem("maxTempo") || 100);
-  $("#max-tempo-wert").text($maxTempo.val());
-  $maxTempo.on("input", function () { $("#max-tempo-wert").text(this.value); localStorage.setItem("maxTempo", this.value); });
+  // Maximale Geschwindigkeit (Einstellungen), 10–100 %. Seit 17.12. auf dem Pi gespeichert und dort für JEDEN
+  // Fahrbefehl erzwungen (auch PC-Programm/API). Volle Auslenkung = dieser Wert.
+  const $maxTempo = $("#max-tempo");
+  function maxTempoZeigen(p) { $maxTempo.val(p); $("#max-tempo-wert").text(p); }
+  $.getJSON("/api/konfig").done((k) => { if (k && k.max_tempo) maxTempoZeigen(k.max_tempo); });
+  $maxTempo.on("input", function () { $("#max-tempo-wert").text(this.value); })
+    .on("change", function () {
+      $.ajax({ url: "/api/konfig/max_tempo", method: "POST", contentType: "application/json",
+               data: JSON.stringify({ prozent: +this.value }) })
+        .done((d) => { if (d && d.max_tempo) maxTempoZeigen(d.max_tempo); });
+    });
   const tempo = () => $maxTempo.val() / 100;
 
   // Fahren: Daumen-Punkt im Feld ziehen. y oben = vor, unten = zurück (Auslenkung = Tempo), x = lenken.
@@ -158,13 +165,14 @@ $(function () {
 
   // Daumenfeld mit Rückfeder: bei gedrücktem Punkt alle ms beiTakt([x, y], gedrücktSeitMs), beim Loslassen beiEnde().
   // Zwei kurze Tipps (< 250 ms gedrückt, < 350 ms Abstand) rufen beiDoppeltipp() statt beiEnde().
-  function daumenfeld(sel, ms, beiTakt, beiEnde, beiDoppeltipp) {
+  function daumenfeld(sel, ms, beiTakt, beiEnde, beiDoppeltipp, eckig) {
     const $f = $(sel), $d = $f.find(".daumen");
     let aktiv = null, xy = [0, 0], takt = null, start = 0, letzterTipp = 0;
     function pos(e) {
       const r = $f[0].getBoundingClientRect(), rad = r.width / 2;
       let x = (e.clientX - r.left - rad) / rad, y = -(e.clientY - r.top - rad) / rad;
-      const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
+      if (eckig) { x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y)); }   // Quadrat: x und y getrennt begrenzen
+      else { const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } }
       $d.css({ left: (50 + x * 50) + "%", top: (50 - y * 50) + "%" });
       xy = [x, y];
     }
@@ -172,7 +180,7 @@ $(function () {
       aktiv = e.pointerId; $f[0].setPointerCapture(aktiv); $f.addClass("aktiv"); pos(e);
       start = Date.now(); beiTakt(xy, 0); takt = setInterval(() => beiTakt(xy, Date.now() - start), ms);
     });
-    $f.on("pointermove", (e) => { if (e.pointerId === aktiv) pos(e); });
+    $f.on("pointermove", (e) => { if (e.pointerId === aktiv) { pos(e); if (eckig) beiTakt(xy, Date.now() - start); } });   // eckig: sofort senden
     $f.on("pointerup pointercancel", (e) => {
       if (e.pointerId !== aktiv) return;
       aktiv = null; clearInterval(takt); xy = [0, 0];
@@ -188,10 +196,10 @@ $(function () {
   // (Ausschlag, Bremsen). x rechts = rechts drehen, y oben = oben neigen, erste 10 % frei (Zero), erst ab 150 ms gedrückt.
   // Takt nach Auslenkung macht der Zero (Nutzer 9.12., einstellbar auf /konfig/servos).
   // Loslassen = sofort Halt. Kein 0-Punkt, keine Grenzen, keine Modi (Nutzer 9.12.).
-  daumenfeld("#kamerafeld", 50, ([x, y], seit) => {
-    if (seit < 150) return;
+  // 14.12.: 180°-Servos. Quadratisches Feld, Auslenkung = Winkel (Anschlag = Endlage, 10 % = 10 % des Wegs), sofort, ohne Verzögerung.
+  daumenfeld("#kamerafeld", 50, ([x, y]) => {
     senden({ typ: "kamera", x: +x.toFixed(2), y: +y.toFixed(2) });
-  }, () => { senden({ typ: "kamera_halt" }); });
+  }, () => { senden({ typ: "kamera_halt" }); }, null, true);
 
   // Doppeltipp (oder Doppelklick) auf das Kamerabild öffnet die Einstellungen.
   // Eigene Erkennung, weil dblclick auf Touchgeräten nicht überall zuverlässig kommt.

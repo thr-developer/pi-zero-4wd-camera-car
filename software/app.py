@@ -22,6 +22,7 @@ from hardware import DROSSEL, GRUPPEN, RAEDER, Hardware
 from kamera import Kamera
 from steuerung import Steuerung
 import wlan
+import pc_schnittstelle
 
 BASIS = os.path.dirname(os.path.abspath(__file__))
 with open(os.environ.get("AUTO_CONFIG", os.path.join(BASIS, "config.toml")), "rb") as f:
@@ -42,16 +43,25 @@ KANAELE = {"motor1": ("vorn_links", "L298N 2 A"), "motor2": ("hinten_links", "L2
 
 
 def _daumen_runden(ms):
-    """Kürzester Abstand zwischen zwei Joystick-Schritten (Anschlag): 50-ms-Schritte, 500 … 4000 ms."""
-    ms = max(500, min(4000, int(round(float(ms)))))
-    return int(ms / 50 + 0.5) * 50
+    """Joystick-Tempo am Anschlag in Grad pro Sekunde: 5er-Schritte, 10 … 180."""
+    v = max(10, min(180, int(round(float(ms)))))
+    return int(v / 5 + 0.5) * 5
+
+
+def _max_tempo_runden(p):
+    """Maximale Geschwindigkeit in Prozent: 5er-Schritte, 10 … 100 (wie der Regler auf der Steuerseite)."""
+    v = max(10, min(100, int(round(float(p)))))
+    return int(v / 5 + 0.5) * 5
+
+
+SERVO_FELDER = ("schritt_grad", "umkehren", "min_grad", "max_grad", "mitte_grad", "max_grad_s")
 
 
 def _konfig_laden():
     k = {"aktiv": {g: bool(CONFIG.get("aktiv", {}).get(g, False)) for g in GRUPPEN},
-         "kanaele": {}, "servos": {n: {"ausschlag_minus_us": 100, "ausschlag_plus_us": 100, "umkehren": False, "bremsen": True, "brems_pause_ms": 40, "brems_antrieb": 2}
+         "kanaele": {}, "servos": {n: {"schritt_grad": 5, "umkehren": False}
                                      for n in CONFIG["servos"]}, "drossel": int(CONFIG.get("drossel", {}).get("prozent", 90)),
-         "kamera": {"drehen": False}, "daumen": {"abstand_ms": 1000}}
+         "kamera": {"drehen": False}, "daumen": {"tempo_grad_s": 60}, "max_tempo": 100}
     for kanal, (abschnitt, treiber) in KANAELE.items():
         c = CONFIG["motoren"][abschnitt]
         k["kanaele"][kanal] = {**{p: c[p] for p in PIN_FELDER}, "treiber": treiber,
@@ -64,13 +74,12 @@ def _konfig_laden():
     k["aktiv"].update({g: bool(v) for g, v in gespeichert.get("aktiv", {}).items() if g in GRUPPEN})
     for n, z in gespeichert.get("servos", {}).items():
         if n in k["servos"]:
-            if "ausschlag_us" in z:            # ein Ausschlag für beide Richtungen → je Richtung übernehmen
-                z = {"ausschlag_minus_us": z["ausschlag_us"], "ausschlag_plus_us": z["ausschlag_us"], **z}
-            elif "ausschlag_minus_us" not in z:  # altes Format (Ruhepuls/Tempo, andere Zeiteinheit): nur Umkehren übernehmen
-                z = {"umkehren": z.get("umkehren", False)}
-            k["servos"][n].update({f: z[f] for f in k["servos"][n] if f in z})
+            # alte 360°-Felder (Ausschlag, Bremsen) verwerfen; Anschläge/Nullpunkt/Tempo seit 2026-12-16 auf der Webseite
+            k["servos"][n].update({f: z[f] for f in SERVO_FELDER if f in z})
     if "drossel" in gespeichert:
         k["drossel"] = max(10, min(100, int(gespeichert["drossel"])))
+    if "max_tempo" in gespeichert:
+        k["max_tempo"] = _max_tempo_runden(gespeichert["max_tempo"])
     k["kamera"]["drehen"] = bool(gespeichert.get("kamera", {}).get("drehen", False))
     for f, z in gespeichert.get("daumen", {}).items():
         if f in k["daumen"]:
@@ -106,8 +115,11 @@ steuerung = Steuerung(Hardware({**CONFIG, "motoren": KONFIG["kanaele"],
                                KONFIG["aktiv"]),
                       CONFIG["sicherheit"]["totmann_ms"])
 steuerung.daumen.update(KONFIG["daumen"])
+steuerung.max_tempo = KONFIG["max_tempo"] / 100
 STATUS_INTERVALL = 0.2   # s, Statusmeldung an die Oberfläche
 kamera = Kamera(drehen=KONFIG["kamera"]["drehen"])
+# PC-Schnittstelle (2026-12-16): Livebild /stream, Befehle /api/pc/befehl – siehe pc_schnittstelle.py
+pc_schnittstelle.einrichten(app, steuerung, kamera, KONFIG, CONFIG)
 
 
 @app.route("/")
@@ -223,6 +235,21 @@ def konfig_drossel():
     return jsonify(KONFIG)
 
 
+@app.route("/api/konfig/max_tempo", methods=["POST"])
+def konfig_max_tempo():
+    """{"prozent": 10..100}: Maximale Geschwindigkeit (Steuerseite → Einstellungen). Seit 17.12. auf dem Pi gespeichert
+    und für JEDEN Fahrbefehl gültig (Webseite, PC-Programm, API) – vorher nur im Browser."""
+    try:
+        p = _max_tempo_runden((request.get_json(silent=True) or {}).get("prozent"))
+    except (TypeError, ValueError):
+        return jsonify(fehler="ungültiger Wert"), 400
+    KONFIG["max_tempo"] = p
+    steuerung.max_tempo = p / 100
+    _konfig_speichern()
+    print(f"[Konfig] Maximale Geschwindigkeit {p} %", flush=True)
+    return jsonify(max_tempo=p)
+
+
 @app.route("/konfig/kamera")
 def konfig_kamera():
     return render_template("konfig_kamera.html")
@@ -249,7 +276,7 @@ def konfig_servos():
 
 def _servos_merken():
     for n, s in steuerung.hw.servos.items():
-        KONFIG["servos"][n] = {k: v for k, v in s.daten().items() if k != "pin"}
+        KONFIG["servos"][n] = {f: getattr(s, f) for f in SERVO_FELDER}
     _konfig_speichern()
 
 
@@ -262,8 +289,8 @@ def konfig_servos_lesen():
 
 @app.route("/api/konfig/daumen", methods=["POST"])
 def konfig_daumen():
-    """Linker Joystick: {"feld": "abstand_ms", "wert": ms} = kürzester Abstand zwischen zwei Schritten (Anschlag),
-    500–4000 ms; innen (nach den freien 10 %) 4 × so lang, Kurve in Steuerung.kamera()."""
+    """Linker Joystick: {"feld": "tempo_grad_s", "wert": Grad/s} = Winkeltempo am Anschlag,
+    10–180 Grad pro Sekunde; Kurve in Steuerung.kamera()."""
     d = request.get_json(silent=True) or {}
     if d.get("feld") not in steuerung.daumen:
         return jsonify(fehler="unbekanntes Feld"), 400
@@ -278,11 +305,10 @@ def konfig_daumen():
 
 @app.route("/api/konfig/servo", methods=["POST"])
 def konfig_servo():
-    """Kalibrierung. {"servo": "schwenk"|"neige", "aktion": ..., "wert": ...}
-    bewegen (wert -1/1, alle 100 ms wiederholen) | schritt (wert -1/1: 1 Puls, 20 ms) | halt |
-    ausschlag_minus / ausschlag_plus (wert µs) | umkehren (wert bool) |
-    bremsen (wert bool: nach dem Pfeil-Schritt 100 ms Stopp-Pulse 1500 µs) | brems_pause (wert ms 0–1000, Pause vor der Bremse) |
-    brems_antrieb (wert 1–5: Antriebspulse bei Bremsen, Test)"""
+    """Kalibrierung (180°-Servos). {"servo": "schwenk"|"neige", "aktion": ..., "wert": ...}
+    schritt / bewegen (wert -1/1: um schritt_grad Grad weiter) | winkel (wert Grad) | mitte |
+    schritt_grad (wert 1–30) | umkehren (wert bool) | halt |
+    max_grad_s (wert 0–600, 0 = ungebremst) | min_grad / max_grad / mitte_grad (wert Grad oder "hier") | grenzen_frei"""
     d = request.get_json(silent=True) or {}
     name, aktion, wert = d.get("servo"), d.get("aktion"), d.get("wert")
     if name not in steuerung.hw.servos:
@@ -291,31 +317,30 @@ def konfig_servo():
         return jsonify(fehler="Servos sind deaktiviert. In der Übersicht einschalten."), 409
     s = steuerung.hw.servos[name]
     try:
-        if aktion == "bewegen":
-            steuerung.servo(name, float(wert))
-            return jsonify(ok=True)
-        if aktion == "schritt":
-            # Pfeil: 1 Puls (20 ms), danach Signal aus.
-            pulse = steuerung.servo_schritt(name, float(wert))
-            return jsonify(ok=True, gestartet=pulse > 0, pulse=pulse, dauer_ms=pulse * 20,
-                           pause_ms=s.brems_pause_ms if (pulse and s.bremsen) else 0,
-                           bremsen_ms=s.BREMS_PULSE * 20 if (pulse and s.bremsen) else 0)
-        if aktion in ("ausschlag_minus", "ausschlag_plus", "brems_pause", "brems_antrieb"):
-            # nur Einstellung
-            if aktion == "brems_pause":
-                s.brems_pause_ms = s.pause_runden(wert)
-            elif aktion == "brems_antrieb":          # Test: Antriebspulse bei Bremsen 1–5
-                s.brems_antrieb = max(1, min(5, int(wert)))
-            else:
-                setattr(s, aktion + "_us", max(s.AUSSCHLAG_MIN, min(s.AUSSCHLAG_MAX, int(wert))))
-            _servos_merken()
+        if aktion in ("bewegen", "schritt"):
+            steuerung.servo_schritt(name, float(wert))
             return konfig_servos_lesen()
-        steuerung.servos_aus()
-        if aktion == "umkehren":
+        if aktion == "winkel":
+            s.setzen(float(wert))
+            return konfig_servos_lesen()
+        if aktion == "mitte":
+            steuerung.servo_mitte(name)
+            return konfig_servos_lesen()
+        if aktion == "schritt_grad":
+            s.schritt_grad = max(s.SCHRITT_MIN, min(s.SCHRITT_MAX, int(wert)))
+        elif aktion == "umkehren":
             s.umkehren = bool(wert)
-        elif aktion == "bremsen":
-            s.bremsen = bool(wert)
-        elif aktion != "halt":
+        elif aktion == "max_grad_s":                       # Tempo drosseln, 0 = ungebremst
+            s.max_grad_s = max(0, min(s.TEMPO_MAX, int(wert)))
+        elif aktion in ("min_grad", "max_grad", "mitte_grad"):   # wert = Grad, oder "hier" = aktueller Winkel
+            with steuerung.lock:
+                s.grenzen(**{aktion: s.ziel if wert == "hier" else wert})
+        elif aktion == "grenzen_frei":                     # Anschläge auf 0–180° zurück (zum Neu-Einstellen)
+            with steuerung.lock:
+                s.grenzen(min_grad=0, max_grad=180)
+        elif aktion == "halt":
+            steuerung.servos_aus()
+        else:
             return jsonify(fehler="unbekannte Aktion"), 400
     except (TypeError, ValueError) as fehler:
         return jsonify(fehler=f"ungültiger Wert: {fehler}"), 400

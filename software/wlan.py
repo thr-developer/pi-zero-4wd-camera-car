@@ -25,7 +25,7 @@ HOTSPOT_IP = "10.42.0.1"           # Standard-Adresse von NetworkManager im Hots
 GERAET = "wlan0"
 MODI = ("router", "auto", "hotspot")
 WARTEN_S = 300                     # auto: 5 min ohne bekanntes WLAN, dann Hotspot (Nutzer 2026-12-10; vorher 55)
-HOTSPOT_PASSWORT = "12345678"      # fest (Nutzer 2026-12-10: "das passwort für diese ssid setze immer auf …")
+HOTSPOT_PASSWORT = "0123456789!"    # fest (Nutzer 2026-12-14; vorher 12345678), Sicherheit WPA2-PSK (AES/CCMP)
 
 
 def _nmcli(*args, pruefen=True):
@@ -124,13 +124,13 @@ def hotspot_speichern(ssid, passwort):
     _pruefen(ssid, passwort)
     if any(p["name"] == HOTSPOT for p in profile()):
         _nmcli("connection", "modify", HOTSPOT, "802-11-wireless.ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk",
-               "wifi-sec.psk", passwort)
+               "wifi-sec.proto", "rsn", "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp", "wifi-sec.wps-method", "disabled", "wifi-sec.pmf", "disable", "wifi-sec.psk", passwort)   # WPA2, WPS aus, PMF aus (WLAN-Chip des Zero 2 W kann PMF als Hotspot nicht)
     else:
         _nmcli("connection", "add", "type", "wifi", "ifname", GERAET, "con-name", HOTSPOT, "autoconnect", "no",
                "ssid", ssid, "802-11-wireless.mode", "ap", "802-11-wireless.band", "bg",
                "ipv4.method", "shared", "ipv6.method", "disabled",
                "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.pairwise", "ccmp",
-               "wifi-sec.group", "ccmp", "wifi-sec.psk", passwort)
+               "wifi-sec.group", "ccmp", "wifi-sec.wps-method", "disabled", "wifi-sec.pmf", "disable", "wifi-sec.psk", passwort)
 
 
 def hotspot_sicherstellen():

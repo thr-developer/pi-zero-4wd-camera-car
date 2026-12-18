@@ -63,6 +63,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; touch-action: none; user
 .daumenfeld.aktiv .daumen { transition: none; background: #3d8bfd; }
 
 /* Daumenfeld Kamera: grüner Punkt, Knopf „0“ darunter */
+#kamerafeld, #kamerafeld .daumen { border-radius: 14px; }   /* 14.12.: Kamerafeld ist ein Quadrat */
 #kamerafeld .daumen { background: #20c997; box-shadow: 0 0 13px #20c99788; }
 #kamerafeld.aktiv .daumen { background: #3ddbb0; }
 .null-knopf { width: 34px; height: 34px; padding: 0; font-size: 1rem; flex: none; }

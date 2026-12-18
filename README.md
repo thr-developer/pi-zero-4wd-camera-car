@@ -44,7 +44,8 @@ Operation (build guide p. 18):
 | `hardware/teileliste.md` | printed parts with description | CC BY-SA 4.0 |
 | `docs/bauanleitung.pdf` | build guide, 22 pages (German) | CC BY-SA 4.0 |
 | `docs/pinbelegung_komplett.svg/.png` | complete wiring: all 40 pins, power chain, every part in its own colour | CC BY-SA 4.0 |
-| `software/` | Python web control (Flask, flask-sock, gunicorn), runs on the Pi | GPL-3.0-only |
+| `software/` | Python web control (Flask, flask-sock, gunicorn), camera stream and PC API, runs on the Pi (`/home/pi/auto`); systemd unit in `software/system/auto.service`, example settings `software/konfig.beispiel.json` | GPL-3.0-only |
+| `pc/` | Windows program "Roboter-Steuerung": follow a person, gesture control, manual driving over the PC API; PyInstaller + Inno Setup installer | GPL-3.0-only (models in `pc/modelle/`: OpenCV Model Zoo licences) |
 
 ## Electronics
 
@@ -188,11 +189,40 @@ From a Windows PC, `software/ueberspielen.ps1` copies the software via SSH (host
 | `/konfig/motoren` | test each motor, assign wheel, reverse, throttle (default 90 %) |
 | `/konfig/servos` | centre, travel, brake pulses, direction for both continuous servos |
 | `/konfig/kamera` | rotate image 180° |
-| `/konfig/wlan` | router network / hotspot (name changeable, password always `12345678`), add networks |
+| `/konfig/wlan` | router network / hotspot (name changeable, password always `0123456789!`), add networks |
 
 All settings are saved on the Pi in `~/auto/zustand/`; `config.toml` holds the start values.
 
-> ⚠ **The built-in hotspot always uses the password `12345678`** (SSID = hostname, name changeable on `/konfig/wlan`). Anyone nearby who knows it can connect and drive the car – use the hotspot only where that is acceptable.
+> ⚠ **The built-in hotspot always uses the password `0123456789!`** (SSID = hostname, name changeable on `/konfig/wlan`). Anyone nearby who knows it can connect and drive the car – use the hotspot only where that is acceptable.
+
+### PC API
+
+Used by the PC program; open in the local network unless `[pc] schluessel` is set in `config.toml` (then send header `X-Schluessel`).
+
+| Request | Purpose |
+|---|---|
+| `GET /stream.mjpg` | camera as MJPEG stream |
+| `GET /stream.jpg` | single camera frame |
+| `GET /api/pc/status` | state: servo settings, active modules, max. speed |
+| `POST /api/pc/befehl` | `fahren` (x, y, tempo, schutz), `stopp`, `kamera`, `kamera_winkel`, `kamera_mitte` |
+| `POST /api/konfig/max_tempo` | max. speed 10–100 %, saved on the Pi, also limits the PC program |
+
+Drive commands must repeat at least every 500 ms (dead-man), the PC program sends every 100 ms.
+
+## PC program (Roboter-Steuerung)
+
+Windows program in `pc/` that controls the car from a PC over the PC API. Camera image processing runs on the PC with OpenCV (models in `pc/modelle/` from the [OpenCV Model Zoo](https://github.com/opencv/opencv_zoo): YuNet, MediaPipe palm/hand pose, YOLOX).
+
+- **Follow**: searches for a person, keeps the camera on them and follows at a distance
+- **Gestures**: camera stays on the person, three hand gestures trigger actions; only one hand is evaluated at a time
+- **Manual**: drive and move the camera with keys or on-screen buttons, speed slider limited by the max. speed set on the Pi
+
+Run from source (Python 3):
+```sh
+pip install opencv-python numpy requests pillow
+python pc/roboter_app.py
+```
+Build the exe with PyInstaller (`roboter_app.py`, data `modelle/` and `roboter.ico`) and the installer with Inno Setup (`pc/installer/RoboterApp.iss`). The Pi address is entered in the program window (default `192.168.1.30`, saved in `%APPDATA%\RoboterSteuerung\app.txt`).
 
 ## Deutsch (Kurzfassung)
 
@@ -201,9 +231,10 @@ Pi 3D Car: ein selbst konstruiertes 4WD-Modellauto mit Raspberry Pi Zero 2 W, 16
 - Druckteile: `hardware/stl/`, Teileliste `hardware/teileliste.md`, Druckhinweise `hardware/druck/DRUCKHINWEISE.md`
 - Bauanleitung: `docs/bauanleitung.pdf`, Pinplan: `docs/pinbelegung_komplett.svg`
 - Software: `software/README.md`
-- **Hotspot-Passwort ist immer `12345678`** – jeder in der Nähe, der es kennt, kann das Auto steuern.
+- PC-Programm Roboter-Steuerung: `pc/` (Personen folgen, Gestensteuerung, manuell fahren)
+- **Hotspot-Passwort ist immer `0123456789!`** – jeder in der Nähe, der es kennt, kann das Auto steuern.
 
 ## Licence
 
 - Hardware (OpenSCAD, STL, print profile, docs, images): [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), see `LICENSE`
-- Software (`software/`): GPL-3.0-only, see `software/LICENSE` and `software/THIRD-PARTY.md` (pi-gpio-dashboard GPL-3.0, jQuery and Bootstrap MIT)
+- Software (`software/`, `pc/`): GPL-3.0-only, see `software/LICENSE` and `software/THIRD-PARTY.md` (pi-gpio-dashboard GPL-3.0, jQuery and Bootstrap MIT)

@@ -2,8 +2,10 @@
 """Ansteuerung der Hardware. Jede Baugruppe (Motoren, Servos, Abstandsmesser, Kamera) lässt sich aktivieren und
 deaktivieren. Deaktiviert: keine GPIO-Zugriffe, Befehle werden ignoriert, keine Messwerte.
 Aktiviert läuft ein Teil echt, sobald alle seine Pins gesetzt sind, sonst simuliert. GPIO über gpiozero."""
+import math
 import os
 import random
+import threading
 import time
 
 from gpio_pins import gpio_of
@@ -171,46 +173,52 @@ class HardwarePWM:
 
 
 class ServoKanal(Teil):
-    """360°-Servo (Dauerlauf, keine Rückmeldung). Kein Signal = steht. Bewegung mit festem Puls symmetrisch um
-    1500 µs: rechts/oben = 1500 + ausschlag_plus, links/unten = 1500 − ausschlag_minus (Test des Nutzers 2026-12-07:
-    1400/1600 µs je 1 s lief sauber hin und zurück). Nach jeder Bewegung ist der Puls aus.
-    Kein 0-Punkt, keine Positionsschätzung, keine Grenzen (Nutzer 2026-12-09)."""
+    """180°-Servo (SG92R, Positionsservo). Der Puls legt den Winkel fest: 500 µs = 0°, 2400 µs = 180° (SG92R-Datenblatt).
+    Das Signal bleibt an, damit der Servo die Position hält. Beim Aktivieren (Dienststart oder Schalter) fährt der Servo
+    sofort auf mitte_grad (90°). Winkelgrenzen min_grad/max_grad stehen in config.toml."""
 
-    MITTE_US = 1500
-    AUSSCHLAG_MIN, AUSSCHLAG_MAX = 20, 150
-    ZEIT_MIN = 20                      # ms Impulsdauer eines Pfeil-Schritts = 1 Puls (fest, Nutzer 2026-12-09)
-    PULS_S = 0.02                      # ein Servo-Puls je 20 ms
-    BREMS_PULSE = 5                    # Bremsen (Test): nach dem Pfeil-Schritt 5 Stopp-Pulse (100 ms) mit MITTE_US, dann aus
-    # Pause vor der Bremse (Nutzer 2026-12-09): nach dem Antriebspuls so lange kein Signal (Servo läuft nach), dann Bremse
-    PAUSE_MIN, PAUSE_MAX, PAUSE_SCHRITT = 0, 1000, 20  # ms (bis 1000: Nutzer 2026-12-09)
-    TOTMANN = 0.3    # s ohne neuen Befehl → Signal aus (gilt nicht während einer zeitgesteuerten Fahrt)
+    PULS_MIN_US, PULS_MAX_US = 500, 2400     # Puls für 0° und 180°
+    SCHRITT_MIN, SCHRITT_MAX = 1, 30         # Pfeil-Schritt in Grad
 
     def __init__(self, name, cfg):
         super().__init__(name, cfg)
-        alt = int(cfg.get("ausschlag_us", 100))   # früher ein Wert für beide Richtungen
-        # je Richtung eigener Ausschlag, damit beide gleich schnell laufen (Nutzer: unten braucht mehr als oben)
-        self.ausschlag_minus_us = max(self.AUSSCHLAG_MIN, min(self.AUSSCHLAG_MAX, int(cfg.get("ausschlag_minus_us", alt))))
-        self.ausschlag_plus_us = max(self.AUSSCHLAG_MIN, min(self.AUSSCHLAG_MAX, int(cfg.get("ausschlag_plus_us", alt))))
-        # Impulsdauer fest am Minimum: ein Pfeil-Schritt = 1 Puls (20 ms), nicht mehr einstellbar (Nutzer 2026-12-09)
-        self.zeit_ms = self.ZEIT_MIN
+        self.min_grad = max(0, min(180, int(cfg.get("min_grad", 0))))
+        self.max_grad = max(self.min_grad, min(180, int(cfg.get("max_grad", 180))))
+        self.mitte_grad = max(self.min_grad, min(self.max_grad, int(cfg.get("mitte_grad", 90))))
+        self.schritt_grad = max(self.SCHRITT_MIN, min(self.SCHRITT_MAX, int(cfg.get("schritt_grad", 5))))
         self.umkehren = bool(cfg.get("umkehren", False))
-        self.bremsen = bool(cfg.get("bremsen", True))           # Standard an (Nutzer 2026-12-09: "bremsen mit 2 impulsen als standard")
-        self.brems_pause_ms = self.pause_runden(cfg.get("brems_pause_ms", 40))
-        # mit Bremsen so viele Antriebspulse (1–5) vor Pause und Bremse, Standard 2 (Nutzer 2026-12-09)
-        self.brems_antrieb = max(1, min(5, int(cfg.get("brems_antrieb", 2))))
-        self.richtung = 0          # -1, 0, 1; 0 = kein Signal
-        self.letzter = 0.0
-        self.fahrt_bis = 0.0       # Ende einer zeitgesteuerten Fahrt (Totmann ruht bis dahin)
+        # Höchsttempo in Grad pro Sekunde (0 = ungebremst). Einstellbar auf /konfig/servos (2026-12-16).
+        self.max_grad_s = max(0, min(self.TEMPO_MAX, int(cfg.get("max_grad_s", 0))))
+        self.winkel = float(self.mitte_grad)   # tatsächlich gesendeter Winkel
+        self.ziel = self.winkel                # gewünschter Winkel (bei Tempobegrenzung fährt winkel langsam hin)
+        self.signal = False        # läuft gerade ein Puls?
+        self._rampe = None
 
-    @classmethod
-    def pause_runden(cls, ms):
-        """Pause vor der Bremse auf 20-ms-Schritte, 0 … 1000 ms."""
-        ms = max(cls.PAUSE_MIN, min(cls.PAUSE_MAX, int(round(float(ms)))))
-        return int(ms / cls.PAUSE_SCHRITT + 0.5) * cls.PAUSE_SCHRITT
+    TEMPO_MAX = 600                # Grad pro Sekunde, Obergrenze der Einstellung
+    TAKT_S = 0.02                  # Rampe: alle 20 ms ein Schritt (= ein Servo-Puls)
 
-    def an_seit(self):
-        """Zeitpunkt, ab dem die Pulse laufen (Hardware-PWM), sonst None."""
-        return getattr(self.echt, "an_seit", None)
+    def grenzen(self, min_grad=None, max_grad=None, mitte_grad=None):
+        """Anschläge und Nullpunkt (Mitte) neu setzen. Immer 0 ≤ min ≤ mitte ≤ max ≤ 180."""
+        lo = self.min_grad if min_grad is None else int(round(float(min_grad)))
+        hi = self.max_grad if max_grad is None else int(round(float(max_grad)))
+        mi = self.mitte_grad if mitte_grad is None else int(round(float(mitte_grad)))
+        lo, hi = max(0, min(180, lo)), max(0, min(180, hi))
+        if lo > hi:
+            raise ValueError("unterer Anschlag größer als oberer")
+        if not lo <= mi <= hi:
+            raise ValueError(f"Nullpunkt {mi}° liegt außerhalb der Anschläge {lo}–{hi}°")
+        self.min_grad, self.max_grad, self.mitte_grad = lo, hi, mi
+        if self.aktiv:
+            self.setzen(self.ziel)     # liegt der Servo jetzt außerhalb, fährt er an den Anschlag
+
+    def _rampe_laufen(self):
+        while self.aktiv and self.signal and self.max_grad_s > 0 and abs(self.ziel - self.winkel) > 0.05:
+            schritt = self.max_grad_s * self.TAKT_S
+            d = self.ziel - self.winkel
+            self.winkel = self.ziel if abs(d) <= schritt else self.winkel + math.copysign(schritt, d)
+            self._senden()
+            time.sleep(self.TAKT_S)
+        self._rampe = None
 
     def _oeffnen(self):
         if _pins_gesetzt(self.cfg["pin"]):
@@ -223,55 +231,66 @@ class ServoKanal(Teil):
                 return PWMOutputDevice(gpio, frequency=50, initial_value=0)
         return None
 
-    def _puls(self, us):
+    def aktivieren(self, an):
+        """Beim Aktivieren (Dienststart oder Schalter) sofort die Mittelstellung anfahren (Nutzer 2026-12-14)."""
+        war_aktiv = self.aktiv
+        super().aktivieren(an)
+        if an and not war_aktiv:
+            self.winkel = self.ziel = float(self.mitte_grad)
+            self._senden()
+
+    def puls_us(self, winkel=None):
+        w = self.winkel if winkel is None else winkel
+        return round(self.PULS_MIN_US + (self.PULS_MAX_US - self.PULS_MIN_US) * w / 180.0)
+
+    def _senden(self):
+        self.signal = True
         if self.echt:
-            self.echt.value = (us / 20000.0) if us else 0
+            self.echt.value = self.puls_us() / 20000.0
 
     def aus(self):
-        self.richtung, self.fahrt_bis = 0, 0.0
-        self._puls(None)
+        """Signal aus: der Servo hält die Position nicht mehr (nur beim Deaktivieren/Beenden nötig)."""
+        self.signal = False
+        if self.echt:
+            self.echt.value = 0
 
     def _ruhe(self):
         self.aus()
 
-    def bewegen(self, richtung, jetzt, dauer=None):
-        """richtung -1/0/1 (+ = rechts/oben). dauer = zeitgesteuerte Fahrt in s, sonst wiederholen (Totmann)."""
+    def setzen(self, winkel):
+        """Winkel in Grad anfahren (begrenzt auf min_grad … max_grad)."""
         if not self.aktiv:
             return
-        r = (richtung > 0) - (richtung < 0)
-        self.richtung, self.letzter = r, jetzt
-        self.fahrt_bis = jetzt + dauer if (r and dauer) else 0.0
-        if r == 0:
-            self._puls(None)
-        else:
-            self._puls(self._puls_us(r))
-
-    def _puls_us(self, r):
-        """Pulsbreite in µs für Richtung r (+ = rechts/oben): 1500 ± Ausschlag dieser Richtung, mit Umkehren."""
-        us = r * (self.ausschlag_plus_us if r > 0 else self.ausschlag_minus_us)
-        return self.MITTE_US + (-us if self.umkehren else us)
-
-    def stopp_puls(self, jetzt=None, dauer=None):
-        """Bremsen: Puls auf MITTE_US (Stillstand) statt Signal aus. Mit dauer: Sicherungs-Ende neu (Takt schaltet
-        spätestens dann ab, auch wenn das Signal vorher aus war)."""
-        if jetzt is not None and dauer:
-            self.fahrt_bis = jetzt + dauer
-        self._puls(self.MITTE_US)
-
-    def takt(self, jetzt):
-        """Alle 20 ms: Fahrtende und Totmann prüfen (Signal aus, wenn keine Befehle mehr kommen)."""
-        if not self.richtung and not self.fahrt_bis:
+        neu = max(self.min_grad, min(self.max_grad, float(winkel)))
+        self.ziel = neu
+        if self.max_grad_s > 0 and self.signal:
+            # Tempo gedrosselt: ein Hintergrund-Thread fährt winkel in kleinen Schritten zum Ziel
+            if self._rampe is None:
+                self._rampe = threading.Thread(target=self._rampe_laufen, daemon=True)
+                self._rampe.start()
             return
-        if self.fahrt_bis:
-            if jetzt >= self.fahrt_bis:
-                self.aus()
-        elif jetzt - self.letzter > self.TOTMANN:
-            self.aus()
+        if self.signal and self.puls_us(neu) == self.puls_us():
+            self.winkel = neu            # gleicher Puls: nichts neu schreiben
+            return
+        self.winkel = neu
+        self._senden()
+
+    def schritt(self, richtung):
+        """Ein Pfeil-Schritt: schritt_grad Grad in Richtung (+ = rechts/oben), mit Umkehren."""
+        r = (richtung > 0) - (richtung < 0)
+        self.setzen(self.ziel + (-r if self.umkehren else r) * self.schritt_grad)
+
+    def verschieben(self, grad):
+        """Joystick: um grad Grad weiter (+ = rechts/oben), mit Umkehren."""
+        self.setzen(self.ziel + (-grad if self.umkehren else grad))
+
+    def mitte(self):
+        self.setzen(self.mitte_grad)
 
     def daten(self):
-        return {"pin": self.cfg["pin"], "mitte_us": self.MITTE_US, "ausschlag_minus_us": self.ausschlag_minus_us, "ausschlag_plus_us": self.ausschlag_plus_us,
-                "umkehren": self.umkehren, "bremsen": self.bremsen, "brems_pause_ms": self.brems_pause_ms,
-                "brems_antrieb": self.brems_antrieb}
+        return {"pin": self.cfg["pin"], "winkel": round(self.ziel), "min_grad": self.min_grad, "max_grad": self.max_grad,
+                "mitte_grad": self.mitte_grad, "schritt_grad": self.schritt_grad, "umkehren": self.umkehren,
+                "max_grad_s": self.max_grad_s, "signal": self.signal}
 
 
 class Ultraschall(Teil):

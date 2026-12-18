@@ -5,3 +5,10 @@ software/verlauf/
 __pycache__/
 *.pyc
 .venv/
+# PC-Programm: Build-Ausgaben
+pc/exe/
+pc/installer/Ausgabe/
+pc/fotos/
+build/
+dist/
+venv/

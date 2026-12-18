@@ -1,0 +1,67 @@
+{
+ "aktiv": {
+  "motoren": true,
+  "servos": true,
+  "ultraschall": true,
+  "kamera": true
+ },
+ "kanaele": {
+  "motor1": {
+   "en": 36,
+   "in1": 38,
+   "in2": 40,
+   "treiber": "L298N 2 A",
+   "rad": "hinten_rechts",
+   "umkehren": false
+  },
+  "motor2": {
+   "en": 37,
+   "in1": 35,
+   "in2": 12,
+   "treiber": "L298N 2 B",
+   "rad": "vorn_rechts",
+   "umkehren": true
+  },
+  "motor3": {
+   "en": 15,
+   "in1": 16,
+   "in2": 18,
+   "treiber": "L298N 1 A",
+   "rad": "vorn_links",
+   "umkehren": false
+  },
+  "motor4": {
+   "en": 22,
+   "in1": 13,
+   "in2": 11,
+   "treiber": "L298N 1 B",
+   "rad": "hinten_links",
+   "umkehren": true
+  }
+ },
+ "servos": {
+  "schwenk": {
+   "schritt_grad": 30,
+   "umkehren": true,
+   "min_grad": 0,
+   "max_grad": 180,
+   "mitte_grad": 83,
+   "max_grad_s": 50
+  },
+  "neige": {
+   "schritt_grad": 1,
+   "umkehren": false,
+   "min_grad": 78,
+   "max_grad": 167,
+   "mitte_grad": 116,
+   "max_grad_s": 50
+  }
+ },
+ "drossel": 90,
+ "kamera": {
+  "drehen": false
+ },
+ "daumen": {
+  "tempo_grad_s": 85
+ }
+}

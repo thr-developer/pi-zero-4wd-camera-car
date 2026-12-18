@@ -12,16 +12,17 @@ class Steuerung:
         self.totmann = totmann_ms / 1000.0
         self.letzter_befehl = 0.0
         self.test_nr = 0
-        self.servo_nr = 0          # jede neue Servo-Aktion erhöht ihn → laufende Fahrt endet
-        self._schritt_bis = {}     # Servo → Ende des laufenden Schritts (Pfeil)
-        # Linker Joystick (Nutzer 2026-12-09): ein Wert abstand_ms = kürzester Abstand zwischen zwei Schritten (Anschlag),
-        # 500–4000 ms auf /konfig/servos. Erste 10 % frei, direkt danach 4 × abstand_ms, Kurve siehe kamera().
-        self.daumen = {"abstand_ms": 1000}
-        self._daumen_letzt = {}    # Servo → Zeitpunkt des letzten Joystick-Schritts
-        self._daumen_richt = {}    # Servo → Richtung des letzten Joystick-Schritts (Wechsel = nächster Schritt sofort)
+        # Linker Joystick: Winkeltempo am Anschlag in Grad pro Sekunde (10–180, einstellbar auf /konfig/servos)
+        self.daumen = {"tempo_grad_s": 60}
+        self._daumen_letzt = {}    # Servo → Zeitpunkt des letzten Joystick-Befehls
         self._schutz_fahrt = None  # Protect Car: (x, y, tempo) der laufenden Fahrt, die der Wächter überwacht
+        # Maximale Geschwindigkeit 0..1 (Steuerseite → Einstellungen, seit 17.12. auf dem Pi gespeichert): gilt für
+        # JEDEN Fahrbefehl – Webseite, PC-Programm, API. Ein höheres "tempo" wird auf diesen Wert gekürzt.
+        self.max_tempo = 1.0
         self.lock = threading.Lock()
+        self._soll = {}            # Motor → Sollwert für die Anfahr-Rampe
         threading.Thread(target=self._waechter, daemon=True).start()
+        threading.Thread(target=self._rampe, daemon=True).start()
 
     @staticmethod
     def mischen(x, y, tempo):
@@ -56,6 +57,7 @@ class Steuerung:
         """x = lenken (-1 links … 1 rechts), y = fahren (-1 zurück … 1 vor), tempo 0..1. Panzerlenkung, siehe mischen().
         schutz = Protect Car: vor/zurück wird gesperrt, wenn der Sensor in Fahrtrichtung <= SCHUTZ_CM meldet."""
         x, y, tempo = (max(-1.0, min(1.0, float(v))) for v in (x, y, tempo))
+        tempo = max(0.0, min(tempo, self.max_tempo))      # nie schneller als die eingestellte Maximalgeschwindigkeit
         # Protect Car prüft auch der Wächter alle 20 ms, nicht nur bei jedem Fahrbefehl (Nutzer 10.12. "Schneller messen")
         self._schutz_fahrt = (x, y, tempo) if schutz and y else None
         if schutz:
@@ -64,13 +66,38 @@ class Steuerung:
             self.letzter_befehl = time.monotonic()
             self._motoren_setzen(x, y, tempo)
 
+    # Sanftes Anfahren (2026-12-16): schlagartiges Anlaufen der TT-Motoren erzeugt Stromspitzen, die die Kamera stören
+    # (I2C-Fehler, Kamera fällt aus). Mehr Leistung steigt deshalb in ANFAHR_S von 0 auf 100 %; weniger Leistung und
+    # Stopp wirken sofort (Sicherheit). Richtungswechsel: erst sofort auf 0, dann sanft in die neue Richtung.
+    ANFAHR_S = 0.3
+    RAMPE_TAKT_S = 0.02
+
     def _motoren_setzen(self, x, y, tempo):
-        """Mischen und an die Räder geben (Aufrufer hält self.lock)."""
+        """Mischen und an die Räder geben (Aufrufer hält self.lock). Setzt nur den Sollwert, die Rampe fährt hin."""
         links, rechts = self.mischen(x, y, tempo)
         links, rechts = links * tempo, rechts * tempo
         for m in self.hw.motoren.values():
             if m.rad:                              # nicht zugeordnete Motoren stehen
-                m.setzen(links if m.rad.endswith("links") else rechts)
+                soll = links if m.rad.endswith("links") else rechts
+                self._soll[m] = soll
+                if soll * m.wert < 0:              # Richtungswechsel: erst anhalten
+                    m.setzen(0)
+                elif abs(soll) <= abs(m.wert):     # langsamer werden: sofort
+                    m.setzen(soll)
+
+    def _rampe(self):
+        schritt = self.RAMPE_TAKT_S / self.ANFAHR_S
+        while True:
+            time.sleep(self.RAMPE_TAKT_S)
+            with self.lock:
+                for m, soll in list(self._soll.items()):
+                    ist = m.wert
+                    if ist == soll:
+                        continue
+                    m.setzen(soll if abs(soll - ist) <= schritt else ist + math.copysign(schritt, soll - ist))
+
+    def _soll_loeschen(self):
+        self._soll.clear()
 
     def _schutz(self, y):
         """Protect Car: Vorwärtsanteil weg, wenn vorn <= SCHUTZ_CM; Rückwärtsanteil weg, wenn hinten <= SCHUTZ_CM.
@@ -129,6 +156,7 @@ class Steuerung:
             raise ValueError(f"unbekannter Motor {motor!r}")
         with self.lock:
             self.letzter_befehl = time.monotonic()
+            self._soll.clear()
             for name, m in self.hw.motoren.items():
                 m.setzen(wert if name == motor else 0)
 
@@ -156,6 +184,7 @@ class Steuerung:
     def stopp(self):
         self.test_nr += 1          # laufenden Radtest abbrechen
         with self.lock:
+            self._soll.clear()
             self.hw.alle_motoren_aus()
 
     def aktivieren(self, gruppe, an):
@@ -163,122 +192,45 @@ class Steuerung:
             self.hw.aktivieren(gruppe, an)
 
     def kamera(self, x, y):
-        """Steuerseite, linker Daumen-Punkt (Nutzer 2026-12-07): solange gedrückt, ein Schritt nach dem anderen mit den
-        Einstellungen aus /konfig/servos (Impulsdauer, Ausschlag je Richtung). x → Drehen, y → Neigen.
-        Läuft noch ein Schritt, wird der Befehl ignoriert; die Seite schickt alle 50 ms.
-        Takt nach Auslenkung (Nutzer 2026-12-09, ein Wert): erste 10 % frei; erster Schritt sofort, der nächste erst
-        nach dem Abstand. Schritte je Sekunde steigen quadratisch: u = (Auslenkung − 0,1) / 0,9,
-        Abstand = abstand_ms / (0,25 + 0,75 · u²) → direkt nach 10 % 4 × abstand_ms, bei Anschlag abstand_ms.
-        Keine Grenze der Schrittzahl (Nutzer 2026-12-09 "Nein, Grenze weg")."""
-        jetzt = time.monotonic()
+        """Steuerseite, linker Daumen-Punkt (Nutzer 2026-12-14): Auslenkung = Winkel, sofort. Der Daumen steht für die
+        Servo-Position: Mitte = mitte_grad, x/y = +1 (Anschlag rechts/oben) = max_grad, −1 = min_grad, dazwischen linear
+        (10 % nach oben = 10 % des Wegs von der Mitte bis max_grad). x → Drehen, y → Neigen. Mit „umkehren“ gespiegelt.
+        Loslassen fährt beide Servos zurück auf die Mitte (kamera_halt)."""
         for name, v in (("schwenk", float(x)), ("neige", float(y))):
             s = self.hw.servos.get(name)
-            if not (s and s.aktiv and abs(v) > 0.1):
-                self._daumen_letzt.pop(name, None)      # zurück in die freien 10 %: nächster Schritt wieder sofort
-                self._daumen_richt.pop(name, None)
+            if not (s and s.aktiv):
                 continue
-            r = 1 if v > 0 else -1
-            if self._daumen_richt.get(name, r) != r:    # Richtung gewechselt: nächster Schritt sofort
-                self._daumen_letzt.pop(name, None)
-            self._daumen_richt[name] = r
-            u = (min(1.0, abs(v)) - 0.1) / 0.9
-            abstand = self.daumen["abstand_ms"] / 1000.0 / (0.25 + 0.75 * u * u)
-            if jetzt - self._daumen_letzt.get(name, -1e9) < abstand:
-                continue
-            if self.servo_schritt(name, v):
-                self._daumen_letzt[name] = jetzt
+            v = max(-1.0, min(1.0, v))
+            if s.umkehren:
+                v = -v
+            ziel = s.mitte_grad + v * ((s.max_grad - s.mitte_grad) if v > 0 else (s.mitte_grad - s.min_grad))
+            with self.lock:
+                s.setzen(ziel)
 
     def kamera_halt(self):
-        """Daumen losgelassen: keine neuen Schritte mehr. Ein laufender Schritt läuft mit Bremse fertig
-        (Nutzer 2026-12-09 "Ja, fertig bremsen"; vorher wurde er mitten im Ablauf abgeschnitten, oft ohne Bremse).
-        Servos ohne laufenden Schritt sofort aus. Sofort-Abbruch weiter mit dem Stopp-Knopf (servos_aus)."""
-        self._daumen_letzt.clear()
-        self._daumen_richt.clear()
-        jetzt = time.monotonic()
-        with self.lock:
-            for name, s in self.hw.servos.items():
-                if jetzt >= self._schritt_bis.get(name, 0.0):
-                    s.aus()
-
-    def servo(self, name, richtung):
-        """Kalibrierung: Servo bewegen, solange wiederholt wird (Totmann 0,3 s)."""
-        s = self.hw.servos[name]
-        self.servo_nr += 1
-        with self.lock:
-            s.bewegen(richtung, time.monotonic())
-
-    def servo_schritt(self, name, richtung):
-        """Pfeil gedrückt: genau 1 Puls (20 ms, zeit_ms fest) in diese Richtung, danach Signal aus.
-        Läuft noch ein Schritt dieses Servos, wird der neue ignoriert (sonst würde der alte abgeschnitten).
-        Gibt die Zahl der Pulse zurück (0 = nicht gestartet, weil noch ein Schritt läuft)."""
-        s, jetzt = self.hw.servos[name], time.monotonic()
-        if jetzt < self._schritt_bis.get(name, 0.0):
-            return 0
-        r = 1 if richtung > 0 else -1
-        pulse = s.brems_antrieb if s.bremsen else round(s.zeit_ms / 1000.0 / s.PULS_S)   # Test: mit Bremsen 1–5 Pulse
-        # Bremsen (Test, Nutzer 2026-12-07): nach den Pulsen noch BREMS_PULSE Stopp-Pulse (MITTE_US), dann aus.
-        # Pause vor der Bremse (Nutzer 2026-12-09): dazwischen pause_s ohne Signal, der Servo läuft so lange nach.
-        bremse = s.BREMS_PULSE if s.bremsen else 0
-        pause_s = s.brems_pause_ms / 1000.0 if bremse else 0.0
-        self._schritt_bis[name] = jetzt + (pulse + bremse) * s.PULS_S + pause_s + 0.05
-        # Abbruch nur durch Halt/Stopp (servo_nr), nicht durch einen Schritt des anderen Servos
-        nr = self.servo_nr
-
-        def warten_bis(t):
-            while (rest := t - time.monotonic()) > 0:
-                time.sleep(rest)
-
-        def abbruch(wo):
-            """Abbruch durch Stopp/Halt ins Protokoll (Nutzer 2026-12-09), sonst unsichtbar."""
-            print(f"[Servo] {name} Schritt {'+' if r > 0 else '-'} ABGEBROCHEN {wo}, "
-                  f"{(time.monotonic() - jetzt) * 1000:.0f} ms nach dem Druck", flush=True)
-
-        def laufen():
-            with self.lock:
-                if self.servo_nr != nr:
-                    return abbruch("vor dem Start")
-                s.bewegen(r, time.monotonic(), dauer=(pulse + bremse) * s.PULS_S + pause_s + 0.1)   # Sicherung: Takt schaltet spätestens dann ab
-                start = s.an_seit() or time.monotonic()
-                us = s._puls_us(r)
-            # umschalten und abschalten nur in der Lücke nach einem Puls (Pulse beginnen bei start + k·20 ms)
-            warten_bis(start + (pulse - 1) * s.PULS_S + 0.010)
-            if bremse and pause_s:
-                with self.lock:                      # Antrieb aus, Servo läuft nach
-                    if self.servo_nr != nr:
-                        return abbruch("im Antrieb, ohne Bremse")
-                    s.aus()
-                warten_bis(start + pulse * s.PULS_S + pause_s)
-                with self.lock:                      # Bremse: Stopp-Pulse ab jetzt, Sicherungs-Ende neu
-                    if self.servo_nr != nr:
-                        return abbruch("in der Pause, ohne Bremse")
-                    s.stopp_puls(time.monotonic(), bremse * s.PULS_S + 0.1)
-                    b_start = s.an_seit() or time.monotonic()
-                warten_bis(b_start + (bremse - 1) * s.PULS_S + 0.010)
-            elif bremse:
-                with self.lock:
-                    if self.servo_nr != nr:
-                        return abbruch("im Antrieb, ohne Bremse")
-                    s.stopp_puls()
-                warten_bis(start + (pulse + bremse - 1) * s.PULS_S + 0.010)
-            with self.lock:
-                if self.servo_nr == nr:
-                    s.aus()
-                    aus = time.monotonic()
-                    print(f"[Servo] {name} Schritt {'+' if r > 0 else '-'}: {us} µs × {pulse} Puls(e)"
-                          f"{f', Pause {s.brems_pause_ms} ms' if pause_s else ''}"
-                          f"{f', dann Bremsen {bremse} × {s.MITTE_US} µs' if bremse else ''}, "
-                          f"Signal an {(start - jetzt) * 1000:.1f} ms nach dem Druck, aus nach {(aus - start) * 1000:.1f} ms",
-                          flush=True)
-                else:
-                    abbruch("in der Bremse" if bremse else "im Antrieb")
-        threading.Thread(target=laufen, daemon=True).start()
-        return pulse
-
-    def servos_aus(self):
-        self.servo_nr += 1         # laufende Fahrt abbrechen
+        """Daumen losgelassen: beide Servos fahren zurück auf mitte_grad (90°)."""
         with self.lock:
             for s in self.hw.servos.values():
-                s.aus()
+                s.mitte()
+    def servo(self, name, richtung):
+        """Kalibrierung: Servo bewegen, solange wiederholt wird (alle 100 ms ein Schritt)."""
+        self.servo_schritt(name, richtung)
+
+    def servo_schritt(self, name, richtung):
+        """Pfeil gedrückt: Servo um schritt_grad Grad drehen (+ = rechts/oben). Gibt den neuen Winkel zurück."""
+        s = self.hw.servos[name]
+        with self.lock:
+            s.schritt(richtung)
+            print(f"[Servo] {name} Schritt {'+' if richtung > 0 else '-'}: {s.winkel:.0f}° ({s.puls_us()} µs)", flush=True)
+            return s.winkel
+
+    def servo_mitte(self, name):
+        with self.lock:
+            self.hw.servos[name].mitte()
+
+    def servos_aus(self):
+        """Stopp: Positionsservos halten ihren Winkel, nur die Joystick-Zeitmessung wird zurückgesetzt."""
+        self._daumen_letzt.clear()
 
     def _waechter(self):
         """Kommt kein Fahrbefehl mehr (Verbindung weg, Taste losgelassen), Motoren aus."""
@@ -286,10 +238,9 @@ class Steuerung:
             time.sleep(0.02)
             jetzt = time.monotonic()
             with self.lock:
-                for s in self.hw.servos.values():   # Fahrtende und Totmann der Servos
-                    s.takt(jetzt)
                 if time.monotonic() - self.letzter_befehl > self.totmann and any(
                         m.wert for m in self.hw.motoren.values()):
+                    self._soll.clear()
                     self.hw.alle_motoren_aus()
                     self._schutz_fahrt = None
                 elif self._schutz_fahrt and self._schutz(self._schutz_fahrt[1]) == 0.0:
@@ -304,4 +255,5 @@ class Steuerung:
             "abstand": {n: s.abstand_cm() for n, s in self.hw.sensoren.items()},
             "aktiv": self.hw.aktiv(),
             "simuliert": self.hw.simuliert(),
+            "max_tempo": round(self.max_tempo, 2),
         }

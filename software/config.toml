@@ -7,6 +7,10 @@
 host = "0.0.0.0"
 port = 80
 
+[pc]
+# Schlüssel für die PC-API (/api/pc/...). Leer = offen im WLAN. Gesetzt: PC schickt Header "X-Schluessel: <wert>".
+schluessel = ""
+
 [sicherheit]
 # Ohne Fahrbefehl länger als diese Zeit: alle Motoren aus (Totmann).
 totmann_ms = 500
@@ -36,7 +40,7 @@ in1 = 13
 in2 = 11
 umkehren = false
 
-# Zwei Servos SG92R. Winkel in Grad, Mitte 90.
+# Zwei 180°-Positionsservos (SG92R). Winkel in Grad, Mitte 90. min/max begrenzen den Fahrweg (z. B. gegen Anschlag am Gehäuse).
 [servos.schwenk]
 pin = 32
 min_grad = 0

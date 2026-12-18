@@ -10,7 +10,11 @@ import io
 import threading
 import time
 
-BREITE, HOEHE, BILDER_PRO_S = 640, 480, 15
+# 14.12.2026: schärferes Bild bei gleichen 15 Bildern/s. Gemessen auf dem Zero 2 W (Hardware-MJPEG-Encoder):
+# vorher 640x480 mit Standard-Bitrate = 17 kB/Bild (2,1 Mbit/s); jetzt 1296x972 (Sensor-Modus, gleicher Bildwinkel) mit
+# 12 Mbit/s = 47 kB/Bild (5,8 Mbit/s), weiter 15 Bilder/s. Bei schwachem WLAN BITRATE senken (z. B. 8_000_000).
+BREITE, HOEHE, BILDER_PRO_S = 1296, 972, 15
+BITRATE = 12_000_000
 NACHLAUF_S = 5.0
 KEIN_BILD_S = 2.0           # so lange ohne neues Bild → Kamera neu starten
 
@@ -68,7 +72,7 @@ class Kamera:
             cam.configure(cam.create_video_configuration(
                 main={"size": (BREITE, HOEHE)}, controls={"FrameRate": BILDER_PRO_S},
                 transform=Transform(hflip=self.drehen, vflip=self.drehen)))
-            cam.start_recording(MJPEGEncoder(), FileOutput(_Ausgabe(self)))
+            cam.start_recording(MJPEGEncoder(bitrate=BITRATE), FileOutput(_Ausgabe(self)))
         except Exception:
             cam.close()
             raise

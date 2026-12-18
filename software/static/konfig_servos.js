@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Servo-Kalibrierung (/konfig/servos). Puls 1500 µs ± Ausschlag. Pfeile: ein Druck = 1 Puls (20 ms), danach Signal aus.
-// Kein 0-Punkt, keine Grenzen, keine Impulsdauer, kein Wippen (Nutzer 2026-12-09).
+// Servo-Kalibrierung (/konfig/servos), 180°-Positionsservos: Pfeil = ein Schritt in Grad, Mitte = Mittelstellung.
 $(function () {
   "use strict";
   const ART = {
@@ -17,32 +16,25 @@ $(function () {
 
   function werteZeigen(n, s) {
     const $b = $(".servo-block[data-servo='" + n + "']");
-    ["minus", "plus"].forEach((richt) => {
-      const w = s["ausschlag_" + richt + "_us"];
-      $b.find(".servo-ausschlag-zeile[data-richt='" + richt + "'] .form-range").val(w); pulseZeigen($b, richt, w, s.mitte_us);
-    });
+    $b.find(".servo-winkel").text(s.signal ? s.winkel : s.winkel + " (noch nicht angefahren)");
+    $b.find(".servo-bereich").text("Bereich " + s.min_grad + "–" + s.max_grad + "°");
     $b.find(".servo-umk").prop("checked", s.umkehren);
-    $b.find(".servo-bremsen").prop("checked", !!s.bremsen);
-    $b.find(".servo-pause-zeile .wert").text(s.brems_pause_ms);
-    $b.find(".servo-pause-zeile").data("ms", s.brems_pause_ms).toggleClass("opacity-50", !s.bremsen);
-    $b.find(".servo-antrieb-zeile").data("n", s.brems_antrieb).toggleClass("opacity-50", !s.bremsen).find(".wert").text(s.brems_antrieb);
+    $b.find(".servo-schritt-zeile").data("n", s.schritt_grad).find(".wert").text(s.schritt_grad);
+    if (!$b.find(".servo-tempo").is(":active")) $b.find(".servo-tempo").val(s.max_grad_s);
+    $b.find(".servo-tempo-wert").text(tempoText(s.max_grad_s));
+    $b.find(".servo-grenze-zeile").each(function () {
+      const $z = $(this).find(".servo-grenze-zahl");
+      if (!$z.is(":focus")) $z.val(s[$(this).data("feld")]);
+    });
   }
-  function pulseZeigen($b, richt, w, mitte) {
-    const $z = $b.find(".servo-ausschlag-zeile[data-richt='" + richt + "']");
-    $z.find(".wert").text(w); $z.find(".puls").text(richt === "plus" ? mitte + w : mitte - w);
-  }
+  function tempoText(v) { return +v ? v + " °/s" : "ungebremst"; }
   function alleZeigen(d) {
     aktiv = d.aktiv; $.each(d.servos, werteZeigen); $("#servos button, #servos input").prop("disabled", !aktiv);
-    if (d.daumen) { $("#daumen-abstand .form-range").val(d.daumen.abstand_ms); daumenZeigen(d.daumen.abstand_ms); }
     if (!aktiv) meldung("Servos sind deaktiviert. In der Übersicht (/konfig) einschalten.");
   }
   function neuLaden() { return $.getJSON("/api/konfig/servos").done(alleZeigen); }
 
-  function loslassen() {
-    if (!halten) return;
-    const h = halten; halten = null; clearInterval(h.t); h.$k.removeClass("active");
-    post({ servo: h.servo, aktion: "halt" }).done((d) => { alleZeigen(d); meldung("Angehalten"); });
-  }
+  function loslassen() {}
 
   $.getJSON("/api/konfig/servos").done((d) => {
     $.each(d.servos, (n, s) => {
@@ -50,60 +42,44 @@ $(function () {
       $b.attr("data-servo", n);
       $b.find(".servo-titel").text(a.titel); $b.find(".servo-pin").text("Pin " + s.pin);
       $b.find(".servo-jog[data-r='-1']").text(a.minus); $b.find(".servo-jog[data-r='1']").text(a.plus);
-      $b.find(".servo-jog").each(function () {
+      $b.find(".servo-jog").on("click", function () {
+        if (!aktiv) return;
         const r = +$(this).data("r");
-        // ein Druck = 1 Puls, danach Puls aus (mit „Bremsen“: danach noch Stopp-Pulse)
-        $(this).on("click", function () {
-          if (!aktiv) return;
-          loslassen();
-          const $k = $(this).addClass("active");
-          post({ servo: n, aktion: "schritt", wert: r }).done((x) => {
-            if (!x || !x.gestartet) { $k.removeClass("active"); return; }
-            meldung(a.titel + ": " + (r < 0 ? a.minT : a.maxT) + " " + x.pulse + " Puls(e) = " + x.dauer_ms + " ms" +
-              (x.pause_ms ? ", Pause " + x.pause_ms + " ms" : "") + (x.bremsen_ms ? ", dann " + x.bremsen_ms + " ms Bremsen" : ""));
-            setTimeout(() => { $k.removeClass("active"); neuLaden(); }, x.dauer_ms + (x.pause_ms || 0) + (x.bremsen_ms || 0) + 80);
-          });
-        });
+        post({ servo: n, aktion: "schritt", wert: r }).done((x) => { alleZeigen(x); meldung(a.titel + ": " + (r < 0 ? a.minT : a.maxT) + ", Winkel " + x.servos[n].winkel + "°"); });
+      });
+      $b.find(".servo-mitte-knopf").on("click", function () {
+        if (!aktiv) return;
+        post({ servo: n, aktion: "mitte" }).done((x) => { alleZeigen(x); meldung(a.titel + ": Mitte " + x.servos[n].winkel + "°"); });
       });
       const einmal = (aktion, wert, text) => post({ servo: n, aktion: aktion, wert: wert }).done((neu) => { alleZeigen(neu); meldung(text); });
-      // Ausschlag je Richtung (links/unten = minus, rechts/oben = plus), −/+ je 1 µs
-      $b.find(".servo-ausschlag-zeile").each(function () {
-        const $z = $(this), richt = $z.data("richt"), $r = $z.find(".form-range"), rt = richt === "plus" ? a.maxT : a.minT;
-        $z.find(".richt-text").text(rt);
-        $r.on("input", function () { pulseZeigen($b, richt, +this.value, s.mitte_us); })
-          .on("change", function () { einmal("ausschlag_" + richt, +this.value, a.titel + ": Ausschlag " + rt + " " + this.value + " µs gespeichert"); });
-        $z.find(".fein").on("click", function () {
-          $r.val(Math.max(+$r.attr("min"), Math.min(+$r.attr("max"), +$r.val() + +$(this).data("d")))).trigger("input").trigger("change");
+      $b.find(".servo-umk").on("change", function () { einmal("umkehren", this.checked, a.titel + ": umkehren " + (this.checked ? "an" : "aus")); });
+      $b.find(".schritt-fein").on("click", function () {
+        const g = Math.max(1, Math.min(30, (+$b.find(".servo-schritt-zeile").data("n") || 5) + +$(this).data("d")));
+        einmal("schritt_grad", g, a.titel + ": Schritt " + g + "° gespeichert");
+      });
+      // Geschwindigkeit drosseln
+      $b.find(".servo-tempo").on("input", function () { $b.find(".servo-tempo-wert").text(tempoText(this.value)); })
+        .on("change", function () { einmal("max_grad_s", +this.value, a.titel + ": Tempo " + tempoText(this.value) + " gespeichert"); });
+      // Anschläge und Nullpunkt
+      const FELD = { min_grad: "Anschlag " + a.minT, max_grad: "Anschlag " + a.maxT, mitte_grad: "Nullpunkt" };
+      $b.find(".servo-grenze-zeile[data-feld='min_grad'] .servo-grenze-name").text(a.minT + " (min)");
+      $b.find(".servo-grenze-zeile[data-feld='max_grad'] .servo-grenze-name").text(a.maxT + " (max)");
+      $b.find(".servo-grenze-zeile").each(function () {
+        const feld = $(this).data("feld"), $zahl = $(this).find(".servo-grenze-zahl");
+        $(this).find(".servo-grenze-hier").on("click", () =>
+          einmal(feld, "hier", a.titel + ": " + FELD[feld] + " auf aktuellen Winkel gesetzt"));
+        $zahl.on("change keydown", function (e) {
+          if (e.type === "keydown" && e.key !== "Enter") return;
+          einmal(feld, +this.value, a.titel + ": " + FELD[feld] + " " + this.value + "° gespeichert");
+          this.blur();
         });
       });
-      $b.find(".servo-umk").on("change", function () { einmal("umkehren", this.checked, a.titel + ": umkehren " + (this.checked ? "an" : "aus")); });
-      $b.find(".servo-bremsen").on("change", function () { einmal("bremsen", this.checked, a.titel + ": Bremsen " + (this.checked ? "an" : "aus")); });
-      // Test: Antriebspulse bei Bremsen, −/+ je 1 (1–5)
-      $b.find(".antrieb-fein").on("click", function () {
-        const n = Math.max(1, Math.min(5, (+$b.find(".servo-antrieb-zeile").data("n") || 1) + +$(this).data("d")));
-        einmal("brems_antrieb", n, a.titel + ": Antriebspulse bei Bremsen " + n + " gespeichert");
-      });
-      // Pause vor der Bremse, −/+ je 20 ms (0–1000)
-      $b.find(".pause-fein").on("click", function () {
-        const ms = Math.max(0, Math.min(1000, (+$b.find(".servo-pause-zeile").data("ms") || 0) + +$(this).data("d")));
-        einmal("brems_pause", ms, a.titel + ": Pause vor Bremse " + ms + " ms gespeichert");
-      });
+      $b.find(".servo-grenzen-frei").on("click", () =>
+        einmal("grenzen_frei", null, a.titel + ": Anschläge freigegeben (0–180°) – Vorsicht, nicht gegen das Gehäuse fahren"));
       $("#servos").append($b);
     });
     alleZeigen(d);
   }).fail(() => meldung("Auto nicht erreichbar", true));
-
-  // Joystick links (Nutzer 2026-12-09): ein Schieberegler = kürzester Abstand bei Anschlag, 500–4000 ms in 50-ms-Schritten.
-  // Beim Ziehen nur anzeigen, beim Loslassen speichern. Innen (nach den freien 10 %) 4 × so lang.
-  function daumenZeigen(ms) { $("#daumen-abstand .wert").text(ms); $("#daumen-abstand .innen").text(4 * ms); }
-  $("#daumen-abstand .form-range").on("input", function () { daumenZeigen(+this.value); });
-  $("#daumen-abstand .form-range").on("change", function () {
-    const ms = +this.value;
-    $.ajax({ url: "/api/konfig/daumen", method: "POST", contentType: "application/json", data: JSON.stringify({ feld: "abstand_ms", wert: ms }) })
-      .done((d) => { alleZeigen(d); meldung("Joystick links: Abstand bei Anschlag " + ms + " ms gespeichert (innen " + 4 * ms + " ms)"); })
-      .fail(() => { meldung("Auto nicht erreichbar", true); neuLaden(); });
-  });
-
   $("#stopp").on("click", () => {
     loslassen();
     $(".servo-block").each(function () { post({ servo: $(this).data("servo"), aktion: "halt" }).done(alleZeigen); });
