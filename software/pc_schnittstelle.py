@@ -26,6 +26,8 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
+import funk
+
 pc = Blueprint("pc", __name__)
 _ctx = {}        # wird von einrichten() gefüllt: steuerung, kamera, konfig, schluessel
 
@@ -75,6 +77,7 @@ def stream_mjpg():
     """MJPEG-Livestream. Nutzt dieselbe Kamera wie die Steuerseite (beide können gleichzeitig zuschauen)."""
     if not _kamera_an():
         return jsonify(fehler="Kamera ist deaktiviert (in /konfig einschalten)"), 409
+    funk.bild(request.environ)
     strom = _ctx["kamera"].strom(_kamera_an, "pc-" + request.args.get("t", str(time.monotonic())))
     try:
         erstes = next(strom)

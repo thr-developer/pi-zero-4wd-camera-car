@@ -73,3 +73,22 @@ def wlan_hotspot():
     wlan.hotspot_speichern(_ssid_passwort()[0], wlan.HOTSPOT_PASSWORT)   # Passwort aus dem Browser wird ignoriert
 ```
 Seite: Feld „Passwort (8 bis 63 Zeichen)“ beim Hotspot entfernt, Text „Passwort ist immer 12345678“. Feld Passwort bei „Bekannte WLANs“ (Router-Netz) bleibt. Status: übernommen, überspielt. Sicherungen *_vor_hotspotpw.*
+
+## 2026-12-25 – WLAN-Aussetzer beim Fahren (funk.py neu, app.py, steuerung.py, kamera.py, pc_schnittstelle.py, wlan.py, static/app.js)
+Auftrag Thomas: Verbindung verbessern, vor allem im Hotspot; das Auto stoppt immer wieder ganz kurz. Totmann bleibt bei 500 ms.
+Status: **offen, noch nicht überspielt**. Am PC mit Ersatz-Hardware getestet, am Auto noch nicht.
+
+1. Fremder Stopp: `ws()` rief beim Ende **jeder** Verbindung `steuerung.stopp()` auf, auch wenn eine zweite Seite oder eine alte, tote Verbindung endete. Nachgestellt: Motorwert fiel beim Schließen einer zweiten Seite mitten in der Fahrt. Jetzt hält nur die Verbindung an, über die zuletzt gefahren wurde:
+```python
+def verbindung_weg(self, quelle):
+    with self.lock:
+        if self.fahrer is not quelle:
+            return
+        self.fahrer = None
+    self.stopp()
+```
+2. Neu verbinden: 1,5 s kein Status → die Seite baut die Verbindung selbst neu auf. Kennung `/ws?s=…`: verspätete Befehle der alten Verbindung werden verworfen, damit das Auto nach dem Loslassen nicht wieder anfährt.
+3. Hängende Verbindungen belegten je einen der 8 Threads (nachgestellt: 9 hängende Bilder → Auto länger als 30 s nicht bedienbar, jetzt nach rund 8 s). `TCP_USER_TIMEOUT` 4 s Steuerung, 8 s Bild.
+4. Bild gibt den Funk frei: `Steuerung.bild_abstand()`, Werte 0,2 s / 0,3 s / 5 s / 0,12 s = ANNAHME. Steuerung mit DSCP CS6, Bild mit CS1, Sendepuffer des Bildes 100 kB. Bildqualität bei guter Verbindung unverändert.
+5. Hotspot: vor dem Start Nachbarnetze suchen, Kanal 1, 6 oder 11 wählen (`_kanal_waehlen()`, Fehler verhindern den Hotspot nie); Stromsparen aus per `iw` (`stromsparen_aus()`), weil NetworkManager es im Hotspot nicht setzt. Wirkung am Auto noch nicht gemessen.
+6. Protokoll: `[Funk] Totmann …`, `[Funk] Fahrbefehl kam erst nach … ms`, `[Funk] Verbindung beim Fahren beendet …`; Zähler `funk` in `/api/status`.
