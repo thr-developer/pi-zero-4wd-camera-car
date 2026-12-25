@@ -21,6 +21,7 @@ from flask_sock import Sock
 from hardware import DROSSEL, GRUPPEN, RAEDER, Hardware
 from kamera import Kamera
 from steuerung import Steuerung
+import funk
 import wlan
 import pc_schnittstelle
 
@@ -117,7 +118,7 @@ steuerung = Steuerung(Hardware({**CONFIG, "motoren": KONFIG["kanaele"],
 steuerung.daumen.update(KONFIG["daumen"])
 steuerung.max_tempo = KONFIG["max_tempo"] / 100
 STATUS_INTERVALL = 0.2   # s, Statusmeldung an die Oberfläche
-kamera = Kamera(drehen=KONFIG["kamera"]["drehen"])
+kamera = Kamera(drehen=KONFIG["kamera"]["drehen"], bild_abstand=steuerung.bild_abstand)
 # PC-Schnittstelle (2026-12-16): Livebild /stream, Befehle /api/pc/befehl – siehe pc_schnittstelle.py
 pc_schnittstelle.einrichten(app, steuerung, kamera, KONFIG, CONFIG)
 
@@ -132,6 +133,7 @@ def kamera_strom():
     """Kamerabild als MJPEG (für <img>). Nur wenn die Baugruppe Kamera aktiv ist."""
     if not KONFIG["aktiv"]["kamera"]:
         return jsonify(fehler="Kamera ist deaktiviert"), 409
+    funk.bild(request.environ)
     strom = kamera.strom(lambda: KONFIG["aktiv"]["kamera"], request.args.get("t", ""))
     try:
         erstes = next(strom)          # Kamera starten, Fehler hier als Antwort statt abgebrochenem Strom
@@ -455,23 +457,40 @@ def ws(verbindung):
     {"typ":"fahren","x":0,"y":1,"tempo":0.6,"schutz":true} (schutz = Protect Car) | {"typ":"stopp"} |
     {"typ":"kamera","x":0.5,"y":-1} (alle 50 ms solange gedrückt: Schritte) | {"typ":"kamera_halt"}
     Einstellungen nur über das Konfig-Programm (/konfig, /api/konfig/...).
-    An die Oberfläche: {"typ":"status", ...} alle 0,2 s."""
+    An die Oberfläche: {"typ":"status", ...} alle 0,2 s.
+    ?s=… = Kennung der offenen Seite. Verbindet sie sich nach einem Funkloch neu, gilt nur noch die neue Verbindung:
+    verspätete Befehle aus der alten werden verworfen."""
+    funk.steuerung(request.environ)
+    seite = request.args.get("s") or object()
+    _ws_neueste[seite] = verbindung
+    gesendet = 0.0
     try:
         while True:
             daten = verbindung.receive(timeout=STATUS_INTERVALL)
+            if _ws_neueste.get(seite) is not verbindung:
+                break
             if daten:
-                _befehl(daten)
-            verbindung.send(json.dumps(steuerung.status()))
+                _befehl(daten, verbindung)
+            jetzt = time.monotonic()
+            if jetzt - gesendet >= STATUS_INTERVALL:      # nicht nach jedem Befehl: spart Funkzeit
+                gesendet = jetzt
+                verbindung.send(json.dumps(steuerung.status()))
     finally:
-        steuerung.stopp()     # Verbindung weg: sofort anhalten
+        if _ws_neueste.get(seite) is verbindung:
+            _ws_neueste.pop(seite, None)
+        steuerung.verbindung_weg(verbindung)     # fährt das Auto über diese Verbindung: sofort anhalten
 
 
-def _befehl(daten):
+_ws_neueste = {}     # Kennung der Seite → ihre neueste Verbindung
+
+
+def _befehl(daten, verbindung):
     try:
         b = json.loads(daten)
         typ = b.get("typ")
         if typ == "fahren":
-            steuerung.fahren(b.get("x", 0), b.get("y", 0), b.get("tempo", 1), bool(b.get("schutz")))
+            steuerung.fahren(b.get("x", 0), b.get("y", 0), b.get("tempo", 1), bool(b.get("schutz")),
+                             quelle=verbindung)
         elif typ == "stopp":
             steuerung.stopp()
         elif typ == "kamera":

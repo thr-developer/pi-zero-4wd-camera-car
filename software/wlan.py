@@ -149,7 +149,45 @@ def netz_hinzufuegen(ssid, passwort):
            "ssid", ssid, "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", passwort)
 
 
+def freiester_kanal(netze):
+    """Kanal 1, 6 oder 11 mit der geringsten Störung. netze = [(kanal, signal 0..100)]; näher und stärker stört mehr."""
+    def stoerung(k):
+        return sum(signal * (5 - abs(kanal - k)) for kanal, signal in netze if abs(kanal - k) < 5)
+    return min((1, 6, 11), key=stoerung)
+
+
+def _kanal_waehlen():
+    """Vor dem Hotspot-Start Nachbarnetze suchen und den Kanal ins Profil schreiben. Ohne feste Angabe wählt
+    NetworkManager den Kanal aus dem Hotspot-Namen, egal wie voll er ist. Fehler verhindern den Hotspot nie."""
+    try:
+        if aktive_verbindung() == HOTSPOT:
+            return                                       # Suche würde den laufenden Hotspot stören
+        netze = []
+        for z in _nmcli("-t", "-f", "CHAN,SIGNAL", "device", "wifi", "list", "ifname", GERAET,
+                        "--rescan", "yes").splitlines():
+            f = _felder(z)
+            if len(f) == 2 and f[0].isdigit() and f[1].isdigit() and int(f[0]) <= 14:
+                netze.append((int(f[0]), int(f[1])))
+        if not netze:
+            return
+        kanal = freiester_kanal(netze)
+        _nmcli("connection", "modify", HOTSPOT, "802-11-wireless.band", "bg", "802-11-wireless.channel", str(kanal))
+        print(f"[wlan] Hotspot-Kanal {kanal} ({len(netze)} Netze in der Nähe)", flush=True)
+    except Exception as fehler:
+        print(f"[wlan] Kanalwahl: {fehler}", flush=True)
+
+
+def stromsparen_aus():
+    """WLAN-Stromsparen im Hotspot aus (als root, Dienst wlan-auto). NetworkManager setzt es nur im Router-Netz."""
+    try:
+        r = subprocess.run(["iw", "dev", GERAET, "set", "power_save", "off"], capture_output=True, text=True, timeout=10)
+        print("[wlan] Stromsparen aus" if not r.returncode else f"[wlan] Stromsparen: {r.stderr.strip()}", flush=True)
+    except (OSError, subprocess.SubprocessError) as fehler:
+        print(f"[wlan] Stromsparen: {fehler}", flush=True)
+
+
 def hotspot_an():
+    _kanal_waehlen()
     _nmcli("connection", "up", HOTSPOT)
 
 
@@ -179,9 +217,13 @@ def waechter():
         print(f"[wlan] Hotspot-Profil: {fehler}", flush=True)
     ohne_seit = time.monotonic()
     erstes = True
+    vorher = None
     while True:
         try:
             m, aktiv = modus_lesen(), aktive_verbindung()
+            if aktiv == HOTSPOT and vorher != HOTSPOT:
+                stromsparen_aus()
+            vorher = aktiv
             if m == "hotspot" and aktiv != HOTSPOT and hat_hotspot() and erstes:
                 hotspot_an()                                  # nur beim Start; sonst schaltet die Weboberfläche
             elif m == "auto":

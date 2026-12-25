@@ -34,8 +34,9 @@ class _Ausgabe(io.BufferedIOBase):
 
 
 class Kamera:
-    def __init__(self, drehen=False):
+    def __init__(self, drehen=False, bild_abstand=lambda: 0.0):
         self.drehen = bool(drehen)
+        self.bild_abstand = bild_abstand    # Mindestabstand der Bilder in s, None = gerade keins senden (Funk knapp)
         self.neu = threading.Condition()
         self.bild, self.nr = None, 0
         self.zuschauer = 0
@@ -170,13 +171,18 @@ class Kamera:
                 raise
             self.zuschauer += 1
         try:
-            nr = self.nr
+            nr, zuletzt = self.nr, 0.0
             while laeuft() and self.an:
+                abstand = self.bild_abstand()
+                if abstand is None or time.monotonic() - zuletzt < abstand:
+                    time.sleep(0.02)                       # Bilder auslassen, danach mit dem neuesten weiter
+                    continue
                 with self.neu:
                     self.neu.wait_for(lambda: self.nr != nr or not self.an, timeout=2)
                     if self.nr == nr:
                         continue
                     nr, bild = self.nr, self.bild
+                zuletzt = time.monotonic()
                 yield (b"--bild\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(bild)).encode() +
                        b"\r\n\r\n" + bild + b"\r\n")
                 self.gesendet[sid] = time.monotonic()      # Bild wurde abgenommen (Verbindung lebt)

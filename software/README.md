@@ -6,6 +6,7 @@ Verbindung per WebSocket (`/ws`). Läuft auf dem Pi Zero 2 W (Hostname `pi-3d-ca
 ## Grundregeln
 - **Standardmäßig bewegt sich nichts**: Start, Neustart, Überspielen und Aktivieren senden keine Pulse an Motoren und Servos.
 - Totmann: Fahrbefehl alle 100 ms; kommt 500 ms keiner oder bricht die Verbindung ab, gehen alle Motoren aus.
+- Funk knapp (seit 25.12.): bleibt beim Fahren ein Fahrbefehl länger als 200 ms aus, pausiert das Kamerabild; kam er mehr als 300 ms verspätet, 5 s lang nur etwa 8 Bilder/s. Aussetzer stehen im Protokoll (`journalctl -u auto | grep Funk`) und als Zähler `funk` in `/api/status`.
 - Einstellungen laufen nur über `/konfig`. Gespeichert in `zustand/konfig.json` (bleibt beim Überspielen erhalten).
 
 ## Überspielen auf den Zero (Windows, PowerShell, im Ordner software)
@@ -42,7 +43,8 @@ python app.py --port 8080      # ohne GPIO = Simulation
 | `steuerung.py` | Fahren (Panzerlenkung: Außenseite |y| + |x|, Innenseite fällt mit dem Winkel; Kipp-Punkt der Innenseite wandert mit dem Tempo von 45° bis 85°, bei 90°/270° auf der Stelle drehen), Motortest, Kamera-Schritte, Totmann |
 | `hardware.py` | MotorKanal (L298N), ServoKanal (360°-Dauerlauf, Hardware-PWM über `/sys/class/pwm`, Rückfall Software-PWM), Ultraschall (HC-SR04); ohne Pin oder Baugruppe aus = simuliert |
 | `kamera.py` | Kamerastream |
-| `wlan.py` | nmcli: Router-Netz, Hotspot, Wächter |
+| `wlan.py` | nmcli: Router-Netz, Hotspot (Kanal 1/6/11 je nach Nachbarnetzen, Stromsparen aus), Wächter |
+| `funk.py` | Netzwerkverbindungen: Vorrang der Steuerung vor dem Kamerabild, tote Verbindungen nach 4 bzw. 8 s beenden |
 | `gpio_pins.py` | Pin → BCM-GPIO |
 | `ueberspielen.ps1` | Überspielen auf den Zero |
 | `templates/`, `static/` | Oberfläche |

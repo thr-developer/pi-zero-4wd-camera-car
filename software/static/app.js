@@ -3,21 +3,36 @@
 $(function () {
   "use strict";
   const SENDE_MS = 100;            // Fahrbefehl wiederholen, solange gedrückt (Server-Totmann 500 ms)
-  let ws = null;
+  const STILL_MS = 1500;           // so lange kein Status vom Auto (sonst alle 200 ms) → Verbindung gilt als tot
+  const seite = Date.now().toString(36) + Math.random().toString(36).slice(2);   // Kennung dieser offenen Seite
+  let ws = null, wsZuletzt = 0;
   // langer Druck (Joystick, Kamerabild): kein Kontextmenü des Browsers
   $("#steuerung").on("contextmenu dragstart", (e) => e.preventDefault());
 
   function senden(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
   function verbinden() {
-    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-    ws.onopen = () => $("#verbindung").text("verbunden").removeClass("text-bg-danger").addClass("text-bg-success");
-    ws.onclose = () => {
-      $("#verbindung").text("getrennt").removeClass("text-bg-success").addClass("text-bg-danger");
-      setTimeout(verbinden, 1000);
+    const neu = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?s=" + seite);
+    wsZuletzt = Date.now() + 3000;       // Aufbau darf länger dauern
+    neu.onopen = () => {
+      wsZuletzt = Date.now();
+      $("#verbindung").text("verbunden").removeClass("text-bg-danger").addClass("text-bg-success");
     };
-    ws.onmessage = (e) => anzeigen(JSON.parse(e.data));
+    neu.onclose = () => { if (ws === neu) getrennt(300); };
+    neu.onmessage = (e) => { if (ws === neu) { wsZuletzt = Date.now(); anzeigen(JSON.parse(e.data)); } };
   }
+  function getrennt(ms) {
+    ws = null;
+    $("#verbindung").text("getrennt").removeClass("text-bg-success").addClass("text-bg-danger");
+    setTimeout(verbinden, ms);
+  }
+  // Nach einem Funkloch merkt der Browser oft lange nicht, dass die Verbindung tot ist → selbst neu verbinden.
+  setInterval(() => {
+    if (!ws || document.hidden || Date.now() - wsZuletzt <= STILL_MS) return;
+    const alt = ws;
+    getrennt(0);
+    alt.close();
+  }, 250);
 
   // Rand-Warnung (Nutzer 2026-12-10): je näher die Wand, desto stärker der Rand der Seite. Bild oben = vorn.
   // ab 55 cm orange (Stärke 0,15 → 0,35), unter 21 cm rot (0,35 → 0,5). Kein Wert oder weiter weg: unsichtbar.

@@ -21,6 +21,10 @@ class Steuerung:
         self.max_tempo = 1.0
         self.lock = threading.Lock()
         self._soll = {}            # Motor → Sollwert für die Anfahr-Rampe
+        self.fahrer = None         # Verbindung, die zuletzt gefahren ist
+        self._knapp_bis = 0.0      # bis dahin weniger Bilder senden (Fahrbefehl kam verspätet)
+        self._luecke_seit = None   # Totmann hat angehalten: Zeitpunkt des letzten Fahrbefehls davor
+        self.funk = {"verspaetet": 0, "totmann": 0, "laengste_ms": 0}   # seit Programmstart, in /api/status
         threading.Thread(target=self._waechter, daemon=True).start()
         threading.Thread(target=self._rampe, daemon=True).start()
 
@@ -53,7 +57,45 @@ class Steuerung:
     SCHUTZ_HYST_CM = 3.0  # gesperrt bleibt gesperrt, bis die Wand um so viel weiter weg ist als die Grenze beim Sperren
     SCHUTZ_FENSTER_S = 0.3
 
-    def fahren(self, x, y, tempo, schutz=False):
+    # Funk knapp (2026-12-25): Fahrbefehle kommen alle 100 ms. Bleibt beim Fahren einer aus, pausiert das Kamerabild,
+    # damit der Funkkanal für die Steuerung frei wird; danach einige Sekunden nur etwa halb so viele Bilder.
+    UEBERFAELLIG_S = 0.2
+    VERSPAETET_S = 0.3
+    KNAPP_S = 5.0
+    KNAPP_ABSTAND_S = 0.12
+
+    def bild_abstand(self):
+        """Mindestabstand der Kamerabilder in Sekunden; None = gerade kein Bild senden."""
+        jetzt = time.monotonic()
+        if any(list(self._soll.values())) and jetzt - self.letzter_befehl > self.UEBERFAELLIG_S:
+            return None
+        return self.KNAPP_ABSTAND_S if jetzt < self._knapp_bis else 0.0
+
+    def _luecke_pruefen(self, jetzt):
+        """Bei jedem Fahrbefehl (self.lock gehalten): kam er während der Fahrt verspätet? Zählen und protokollieren."""
+        seit, self._luecke_seit = self._luecke_seit, None
+        if seit is None and any(self._soll.values()):
+            seit = self.letzter_befehl
+        if seit is None or jetzt - seit <= self.VERSPAETET_S:
+            return
+        ms = round((jetzt - seit) * 1000)
+        self._knapp_bis = jetzt + self.KNAPP_S
+        self.funk["verspaetet"] += 1
+        self.funk["laengste_ms"] = max(self.funk["laengste_ms"], ms)
+        print(f"[Funk] Fahrbefehl kam erst nach {ms} ms", flush=True)
+
+    def verbindung_weg(self, quelle):
+        """Verbindung beendet: anhalten, wenn das Auto zuletzt über sie gefahren ist. Eine alte, tote Verbindung
+        oder eine zweite offene Seite hält das Auto nicht mehr an (der Totmann gilt immer)."""
+        with self.lock:
+            if self.fahrer is not quelle:
+                return
+            self.fahrer = None
+            if any(self._soll.values()):
+                print("[Funk] Verbindung beim Fahren beendet, Motoren aus", flush=True)
+        self.stopp()
+
+    def fahren(self, x, y, tempo, schutz=False, quelle=None):
         """x = lenken (-1 links … 1 rechts), y = fahren (-1 zurück … 1 vor), tempo 0..1. Panzerlenkung, siehe mischen().
         schutz = Protect Car: vor/zurück wird gesperrt, wenn der Sensor in Fahrtrichtung <= SCHUTZ_CM meldet."""
         x, y, tempo = (max(-1.0, min(1.0, float(v))) for v in (x, y, tempo))
@@ -63,7 +105,9 @@ class Steuerung:
         if schutz:
             y = self._schutz(y)
         with self.lock:
-            self.letzter_befehl = time.monotonic()
+            jetzt = time.monotonic()
+            self._luecke_pruefen(jetzt)
+            self.letzter_befehl, self.fahrer = jetzt, quelle
             self._motoren_setzen(x, y, tempo)
 
     # Sanftes Anfahren (2026-12-16): schlagartiges Anlaufen der TT-Motoren erzeugt Stromspitzen, die die Kamera stören
@@ -184,6 +228,7 @@ class Steuerung:
     def stopp(self):
         self.test_nr += 1          # laufenden Radtest abbrechen
         with self.lock:
+            self._luecke_seit = None
             self._soll.clear()
             self.hw.alle_motoren_aus()
 
@@ -240,6 +285,10 @@ class Steuerung:
             with self.lock:
                 if time.monotonic() - self.letzter_befehl > self.totmann and any(
                         m.wert for m in self.hw.motoren.values()):
+                    if any(self._soll.values()):
+                        self._luecke_seit = self.letzter_befehl
+                        self.funk["totmann"] += 1
+                        print(f"[Funk] Totmann: {self.totmann * 1000:.0f} ms kein Fahrbefehl, Motoren aus", flush=True)
                     self._soll.clear()
                     self.hw.alle_motoren_aus()
                     self._schutz_fahrt = None
@@ -256,4 +305,5 @@ class Steuerung:
             "aktiv": self.hw.aktiv(),
             "simuliert": self.hw.simuliert(),
             "max_tempo": round(self.max_tempo, 2),
+            "funk": dict(self.funk),
         }
